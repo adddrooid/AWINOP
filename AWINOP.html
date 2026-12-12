@@ -1,0 +1,2162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AWINOP</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root{color-scheme:dark;--ink:#e7edf0;--paper:#1b272d;--line:#3b4a52;--snow:#69b8ff;--bg:#10171b;--panel:#151f24;--muted:#a9bac2;--grid:#34434b}
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg)}
+  body{display:grid;grid-template-columns:minmax(380px,42%) 1fr}
+  #mapwrap{position:relative;min-height:0}
+  #map{position:absolute;inset:0}
+  #bar{position:absolute;z-index:1000;top:8px;left:8px;display:flex;gap:6px;align-items:flex-start}
+  #bar button,#bar summary{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit;box-shadow:0 1px 4px #0008;cursor:pointer}
+  #overlayMenu{position:relative}
+  #overlayMenu summary{list-style:none}
+  #overlayMenu summary::-webkit-details-marker{display:none}
+  .overlay-options{position:absolute;top:calc(100% + 5px);left:0;display:grid;gap:6px;min-width:220px;max-height:75vh;overflow:auto;padding:9px;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 2px 8px #000b}
+  .overlay-options label{display:flex;align-items:center;gap:7px;white-space:nowrap}
+  .overlay-options input{margin:0;accent-color:var(--snow)}
+  #overlayStatus{max-width:280px;color:var(--muted);font-size:11px;white-space:normal}
+  #overlayLegend{display:grid;gap:5px;border-top:1px solid var(--line);padding-top:6px;color:var(--muted);font-size:10px}
+  .overlay-legend-row{display:flex;flex-wrap:wrap;gap:4px 8px}
+  .overlay-legend-row b{width:100%;font-weight:600;color:var(--ink)}
+  .overlay-legend-key{display:flex;align-items:center;gap:3px}
+  .overlay-legend-key i{width:10px;height:10px;border:1px solid #ffffff66;border-radius:2px}
+  #side{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line);background:var(--bg)}
+  #top{display:flex;gap:10px;align-items:flex-start;padding:6px 8px;border-bottom:1px solid var(--line);background:var(--panel)}
+  #top h2{margin:0;font-size:15px;white-space:nowrap}
+  .tabs{display:flex;flex-wrap:wrap;align-items:flex-start;gap:5px;width:100%;min-width:0}
+  .tabs button{display:flex;align-items:center;gap:7px;max-width:100%;text-align:left;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:8px;padding:4px 6px;font:inherit}
+  .tabs button.on{background:#29434f;color:#fff;border-color:#52717e}
+  .day-label{display:flex;align-items:center;flex:none;min-width:48px;font-size:10px;font-weight:700}
+  .day-points{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0}
+  .day-point{display:flex;align-items:center;gap:2px;min-width:0}
+  .day-point svg{width:16px;height:16px;flex:none}
+  .day-weather{font-size:7.5px;line-height:1.1;text-align:right;white-space:nowrap}
+  #pts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:8px 12px;background:var(--bg)}
+  .pt{border-top:5px solid var(--c);background:var(--paper);border-radius:6px;padding:6px 8px;min-width:0}
+  .pt b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row{display:flex;flex-wrap:wrap;gap:0 10px;font-size:12px;margin:1px 0}
+  svg.ch{width:100%;height:auto;display:block;margin-top:3px;background:var(--panel);border-radius:4px}
+  #aval{flex:1;min-height:0;overflow:auto;padding:8px 12px 14px;border-top:1px solid var(--line);background:var(--bg)}
+  #aval h3{margin:0 0 4px;font-size:15px}
+  #aval h4{margin:10px 0 2px;font-size:13px}
+  #aval p{margin:0 0 6px}
+  .snow-history{max-width:500px;margin-top:5px;padding-top:4px;border-top:1px solid var(--line)}
+  .snow-history-label{font-size:10px;font-weight:600;line-height:1.1;margin-bottom:1px}
+  .snow-history-status{font-size:9px;line-height:1.2}
+  .snow-history-chart{display:block;width:100%;height:auto;margin-top:2px;background:var(--panel);border-radius:4px}
+  .aval-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .aval-head .aval-meta{display:flex;flex:none;align-items:center;gap:8px}
+  .aval-head h3{margin:0}
+  .aval-head .hint{white-space:nowrap}
+  .aval-head .snow-history{flex:1 1 300px;min-width:220px;max-width:500px;margin:0 0 0 auto;padding:0;border:0}
+  .aval-head .snow-history-status{white-space:normal}
+  .aval-head .snow-history-chart{margin-top:0}
+  #elevation{padding:3px 6px 0;background:var(--bg)}
+  #elevation:empty{display:none}
+  .mountain-diagram{margin:2px 0;padding:2px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+  .mountain-diagram h4{margin:0 0 4px!important}
+  .mountain-layout{display:grid;grid-template-columns:minmax(260px,500px) minmax(150px,1fr);gap:6px;align-items:start}
+  .mountain-layout>svg{display:block;width:100%;max-width:500px;height:auto}
+  .mountain-layout>div{min-width:0}
+  .altitude-legend{display:flex;flex-direction:column;gap:2px;margin-top:4px;font-size:10px;color:#cbd7dc}
+  .altitude-key{display:flex;align-items:center;gap:5px}
+  .altitude-key i{display:inline-block;width:16px;flex:none;border-top:1.5px dashed currentColor}
+  .altitude-key.freezing-key i{border-top-style:solid}
+  .altitude-samples{display:flex;flex:none;flex-direction:column;gap:4px}
+  .altitude-samples i.snowfall-sample{border-top:1.5px dotted currentColor}
+  .altitude-samples i.freezing-sample{border-top:1.5px solid currentColor}
+  .quick-list{display:flex;flex-direction:column;gap:5px}
+  .quick-row{display:grid;grid-template-columns:26px 46px minmax(0,1fr);gap:6px;align-items:center;padding:5px;border:1px solid var(--line);border-radius:7px;background:var(--paper);min-width:0}
+  .quick-row .badge{min-width:24px;height:24px;padding:0 3px;font-size:12px}
+  .quick-row.quick-merged{grid-template-columns:26px minmax(0,1fr);align-items:start}
+  .quick-sub{display:grid;grid-template-columns:46px minmax(0,1fr);gap:6px;align-items:center;margin-bottom:3px}
+  .quick-compass{width:46px;height:46px}
+  .quick-details{min-width:0;font-size:10.5px;line-height:1.3}
+  .quick-title{display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:0;font-size:11.5px;font-weight:650}
+  .quick-title svg{width:26px;height:26px;flex:none}
+  .quick-meta{color:var(--muted);overflow-wrap:anywhere}
+  #webcams{position:fixed;z-index:1200;right:0;bottom:0;left:0;max-height:190px;overflow:hidden;padding:6px 12px 7px;border-top:1px solid var(--line);background:var(--bg);box-shadow:0 -4px 12px #0008}
+  #webcams[hidden]{display:none}
+  .webcam-header{display:flex;align-items:center;gap:8px;min-width:0}
+  #webcams h3{flex:none;margin:0;font-size:12px;white-space:nowrap}
+  #webcamStatus{flex:1;min-width:0;overflow:hidden;margin:0;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+  #webcamToggle{flex:none;padding:2px 7px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--ink);font:inherit;font-size:10px;cursor:pointer}
+  #webcamGallery{display:flex;gap:7px;max-height:140px;overflow-x:auto;padding-bottom:3px}
+  #webcams.minimized{max-height:none;overflow:visible}
+  #webcams.minimized #webcamGallery{display:none}
+  .webcam-card{flex:0 0 156px;width:156px;overflow:hidden;padding:0;border:1px solid var(--line);border-radius:5px;background:var(--paper);color:var(--ink);text-align:left;cursor:pointer}
+  .webcam-card:hover,.webcam-card:focus-visible{border-color:var(--snow);outline:none}
+  .webcam-card img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;background:#0b1114}
+  .webcam-placeholder{display:grid;width:100%;aspect-ratio:16/9;place-items:center;background:#0b1114;color:var(--muted);font-size:10px}
+  .webcam-card-title{display:block;overflow:hidden;padding:3px 5px 0;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+  .webcam-card-distance{display:block;overflow:hidden;padding:0 5px 4px;color:var(--muted);font-size:9px;text-overflow:ellipsis;white-space:nowrap}
+  .webcam-source{display:block;margin-top:3px;color:var(--muted);font-size:9px}
+  .webcam-marker{border:0;background:transparent}
+  .webcam-marker-badge{display:grid;width:28px;height:28px;place-items:center;border:2px solid #fff;border-radius:50%;background:#17546c;box-shadow:0 1px 5px #000b;transition:transform .15s,background-color .15s,box-shadow .15s}
+  .webcam-marker.is-highlighted{z-index:1000!important}
+  .webcam-marker.is-highlighted .webcam-marker-badge{transform:scale(1.4);background:#e08b24;box-shadow:0 0 0 4px #fff8,0 1px 8px #000}
+  .webcam-marker svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .ski-st-wrap{background:none;border:none}
+  .ski-st{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:50%;border:1.5px solid #fff;color:#fff;font:700 9px/1 sans-serif;box-shadow:0 0 2px rgba(0,0,0,.6);vertical-align:middle;margin-right:3px}
+  .ski-st-wrap .ski-st{margin:0}
+  .ski-hint{background:var(--panel);color:var(--ink);padding:4px 8px;border:1px solid var(--line);border-radius:6px;font-size:12px}
+  .aval-tooltip{padding:5px 7px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+  .aval-tip{display:grid;gap:4px;font-size:11px;line-height:1.3;white-space:normal;width:270px;max-width:70vw}
+  .webcam-tooltip{padding:4px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+  .webcam-tip{display:grid;gap:2px;width:220px;max-width:60vw;white-space:normal;font-size:11px;line-height:1.3}
+  .webcam-tip img,.webcam-tip .webcam-placeholder{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#0b1114}
+  .webcam-tip span{color:var(--muted);font-size:10px}
+  .webcam-dialog{width:min(1600px,98vw);max-width:none;max-height:98vh;overflow:auto;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+  .webcam-dialog::backdrop{background:#000c}
+  .webcam-dialog-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+  #webcamDialogTitle{min-width:0;overflow:hidden;font-size:14px;text-overflow:ellipsis;white-space:nowrap}
+  #webcamClose{flex:none;border:1px solid var(--line);border-radius:5px;background:var(--paper);color:var(--ink);font:inherit;cursor:pointer}
+  #webcamLarge{display:block;max-width:100%;max-height:88vh;margin:auto;object-fit:contain}
+  #webcamUnavailable{padding:40px 10px;text-align:center;color:var(--muted)}
+  .webcam-dialog-footer{display:flex;justify-content:space-between;gap:12px;margin-top:7px;font-size:11px}
+  .problem-symbol{display:flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:8px;padding:4px 7px;font-size:11.5px;background:var(--paper)}
+  .problem-symbol svg{width:26px;height:26px}
+  #aval .txt{column-count:2;column-gap:28px}
+  #aval .txt h4,#aval .prob{break-inside:avoid}
+  #aval .txt h2{font-size:13px;margin:8px 0 2px}
+  .dr{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 6px}
+  .dr div{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:4px 8px}
+  .badge{min-width:26px;height:26px;border-radius:6px;display:grid;place-items:center;color:#fff;font-weight:700}
+  .prob{border-left:4px solid #8aa;padding-left:8px;margin:6px 0}
+  .hint{color:var(--muted);font-size:12.5px}
+  .pin{width:24px;height:24px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--c);border:2px solid var(--panel);box-shadow:0 1px 4px #0009}
+  .leaflet-bar a,.leaflet-bar a:hover{background:var(--panel);color:var(--ink);border-bottom-color:var(--line)}
+  .leaflet-control-attribution{background:#10171bcc!important;color:#d0dbe0!important}
+  .leaflet-control-attribution a{color:var(--snow)}
+  .leaflet-tile{filter:brightness(.78) saturate(.8)}
+  a{color:var(--snow)}
+  @media(min-width:901px){
+    body.webcams-active:not(.webcams-minimized) #aval{padding-bottom:200px}
+    body.webcams-active.webcams-minimized #aval{padding-bottom:50px}
+  }
+  @media(max-width:900px){
+    html,body{height:auto}body{display:block}
+    #mapwrap{height:45vh}#side{border-left:0}
+    #pts{grid-template-columns:1fr}#aval .txt{column-count:1}#aval{overflow:visible}
+    #webcams{position:static;max-height:230px;box-shadow:none}
+  }
+  @media(max-width:600px){.mountain-layout{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="mapwrap"><div id="map"></div>
+  <div id="bar"><button id="locate">My location</button><details id="overlayMenu"><summary>Map overlays</summary>
+    <div class="overlay-options">
+      <label><input type="checkbox" id="snowDepthToggle"> Snow depth (WhiteRisk)</label>
+      <label><input type="checkbox" id="newSnow24Toggle"> New snow (24 h, WhiteRisk)</label>
+      <label><input type="checkbox" id="newSnow72Toggle"> New snow (72 h, WhiteRisk)</label>
+      <label><input type="checkbox" id="slopeToggle" checked> Steep slopes (&gt;30°)</label>
+      <label><input type="checkbox" id="skiRoutesToggle" checked> Ski touring routes (Swisstopo / SAC)</label>
+      <label><input type="checkbox" id="snowshoeRoutesToggle"> Snowshoe routes (Swisstopo / SAC)</label>
+      <label><input type="checkbox" id="radarToggle"> Precipitation radar (MeteoSwiss)</label>
+      <label><input type="checkbox" id="avalancheToggle"> Avalanche danger (SLF)</label>
+      <label><input type="checkbox" id="skiStatusToggle" checked> Ski resorts, pistes &amp; lifts: open/closed</label>
+      <div class="hint"><button type="button" id="skiPreload">Download all Swiss piste data once</button> <span id="skiPreloadStatus"></span></div>
+      <div id="overlayLegend" aria-label="Overlay legend"></div>
+      <div id="overlayStatus" role="status" aria-live="polite"></div>
+    </div>
+  </details></div></div>
+<div id="side">
+  <div id="top"><div class="tabs" id="tabs"></div></div>
+  <div id="elevation"></div>
+  <div id="pts"><div class="hint" style="grid-column:1/-1">Small dots mark all MeteoSwiss points. Enable ski or snowshoe routes and click a route to get the 3 closest forecast locations plus its elevation and snow-depth profile. Or click a place or mountain for three forecast locations, hourly graphs, and the full avalanche bulletin.</div></div>
+  <div id="aval"></div>
+</div>
+<div id="webcamStatus" hidden></div>
+<dialog id="webcamDialog" class="webcam-dialog" aria-labelledby="webcamDialogTitle">
+  <div class="webcam-dialog-header"><strong id="webcamDialogTitle"></strong><button id="webcamClose" type="button" aria-label="Close webcam preview">Close</button></div>
+  <img id="webcamLarge" alt="">
+  <div id="webcamUnavailable" hidden>Preview unavailable. Open the camera page to view it.</div>
+  <div class="webcam-dialog-footer"><span id="webcamDistance"></span><a id="webcamSource" target="_blank" rel="noopener noreferrer">Open camera page</a></div>
+</dialog>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const POINTS_URL='https://data.geo.admin.ch/ch.meteoschweiz.ogd-local-forecasting/ogd-local-forecasting_meta_point.csv';
+const MODEL='meteoswiss_icon_seamless';
+const SWISS_ENSEMBLE_MODEL='meteoswiss_icon_ch1_ensemble';
+const FALLBACK_ENSEMBLE_MODEL='dwd_icon_seamless_eps';
+const OBSERVATION_API='https://public-meas-data-v2.slf.ch/public/station-data';
+const VALLEY_COLOR='#083b66',SUMMIT_COLOR='#bfe8ff';
+const DANGER={low:[1,'#5ebd3e'],moderate:[2,'#ffd800'],considerable:[3,'#ff9800'],high:[4,'#e53935'],very_high:[5,'#7b0f0f']};
+const PROB={new_snow:'New snow',wind_slab:'Wind slab',persistent_weak_layers:'Persistent weak layers',wet_snow:'Wet snow',gliding_snow:'Gliding snow',cornices:'Cornices',no_distinct_avalanche_problem:'No distinct avalanche problem',favourable_situation:'Favourable situation'};
+
+const DEFAULT_VALLEY=L.latLng(47.398694,9.584903);
+const map=L.map('map',{zoomControl:false}).setView(DEFAULT_VALLEY,11);
+L.DomEvent.disableClickPropagation(document.getElementById('bar'));
+L.DomEvent.disableScrollPropagation(document.getElementById('bar'));
+L.tileLayer('https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg',{maxZoom:18,attribution:'&copy; swisstopo · Source: MeteoSwiss, SLF'}).addTo(map);
+L.control.zoom({position:'topright'}).addTo(map);
+const meteoLayer=L.layerGroup().addTo(map),pointLayer=L.layerGroup().addTo(map),measurementLayer=L.layerGroup().addTo(map),webcamLayer=L.layerGroup().addTo(map);
+const snowDepthLayer=L.layerGroup(),newSnow24Layer=L.layerGroup(),newSnow72Layer=L.layerGroup(),radarLayer=L.layerGroup(),avalancheLayer=L.layerGroup();
+const skiRoutesLayer=L.tileLayer.wms('https://wms.geo.admin.ch/',{
+  layers:'ch.swisstopo-karto.skitouren',format:'image/png',transparent:true,
+  version:'1.3.0',attribution:'&copy; swisstopo · SAC collaboration'
+});
+const snowshoeRoutesLayer=L.tileLayer.wms('https://wms.geo.admin.ch/',{
+  layers:'ch.swisstopo-karto.schneeschuhrouten',format:'image/png',transparent:true,
+  version:'1.3.0',attribution:'&copy; swisstopo · SAC collaboration'
+});
+const slopeLayer=L.tileLayer.wms('https://wms.geo.admin.ch/',{
+  layers:'ch.swisstopo.hangneigung-ueber_30',format:'image/png',transparent:true,opacity:.4,
+  version:'1.3.0',minZoom:12,attribution:'&copy; swisstopo'
+});
+const meteoRenderer=L.canvas({padding:0.5});
+const routeLayer=L.layerGroup().addTo(map);
+const ROUTE_LAYERS=[['skiRoutesToggle','ch.swisstopo-karto.skitouren','Ski route'],['snowshoeRoutesToggle','ch.swisstopo-karto.schneeschuhrouten','Snowshoe route']];
+function routeLines(g){
+  if(!g)return[];
+  const c=g.type==='LineString'?[g.coordinates]:g.type==='MultiLineString'?g.coordinates:Array.isArray(g.paths)?g.paths:[];
+  return c.map(l=>l.map(([lng,lat])=>L.latLng(lat,lng))).filter(l=>l.length>1);
+}
+function chainLines(lines){
+  const rest=lines.slice(),line=rest.shift().slice();
+  while(rest.length){
+    const end=line[line.length-1];let best=null;
+    rest.forEach((l,i)=>[false,true].forEach(rev=>{
+      const a=rev?l[l.length-1]:l[0],b=rev?l[0]:l[l.length-1],de=end.distanceTo(a),ds=line[0].distanceTo(b);
+      if(!best||de<best.d)best={i,rev,d:de,pre:false};
+      if(ds<best.d)best={i,rev,d:ds,pre:true};
+    }));
+    const l=rest.splice(best.i,1)[0],seg=best.rev?l.slice().reverse():l;
+    if(best.pre)line.unshift(...seg);else line.push(...seg);
+  }
+  return line;
+}
+async function identifyRoute(ll){
+  const size=map.getSize(),b=map.getBounds();let best=null;
+  for(const[control,layer,kind]of ROUTE_LAYERS){
+    if(!$(control).checked)continue;
+    const q=new URLSearchParams({geometryType:'esriGeometryPoint',geometry:`${ll.lng},${ll.lat}`,geometryFormat:'geojson',imageDisplay:`${size.x},${size.y},96`,mapExtent:`${b.getWest()},${b.getSouth()},${b.getEast()},${b.getNorth()}`,tolerance:'12',layers:`all:${layer}`,sr:'4326',lang:'en',returnGeometry:'true'});
+    const data=await j(`https://api3.geo.admin.ch/rest/services/api/MapServer/identify?${q}`);
+    for(const res of data.results||[]){
+      const lines=routeLines(res.geometry);if(!lines.length)continue;
+      const d=Math.min(...lines.flat().map(v=>v.distanceTo(ll)));
+      const a=res.attributes||res.properties||{};
+      const name=a.name||a.bezeichnung||a.label||a.titel||a.tourname||res.featureId||kind;
+      if(!best||d<best.d)best={d,lines,name:String(name),kind};
+    }
+  }
+  return best;
+}
+map.on('click',async e=>{
+  if(busy)return;
+  let route=null;
+  try{route=await identifyRoute(e.latlng)}catch(err){console.warn('Route lookup failed',err)}
+  routeLayer.clearLayers();
+  if(route){
+    route.line=chainLines(route.lines);
+    L.polyline(route.line,{color:'#14232b',weight:8,opacity:.8,interactive:false}).addTo(routeLayer);
+    L.polyline(route.line,{color:'#ff9f1c',weight:4,interactive:false}).addTo(routeLayer);
+    analyse(e.latlng,route);
+  }else analyse(e.latlng);
+});
+document.getElementById('locate').onclick=()=>navigator.geolocation.getCurrentPosition(p=>{const ll=L.latLng(p.coords.latitude,p.coords.longitude);map.setView(ll,12);analyse(ll)},()=>alert('Location unavailable'));
+
+const $=id=>document.getElementById(id);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function fetchRetry(u,tries=4){
+  for(let i=0;;i++){const r=await fetch(u);if(r.status!==429||i>=tries-1)return r;await sleep(2000*2**i)}
+}
+const jCache=new Map();
+const OM_TTL=3600000,OM_STALE=12*3600000,OM_KEY='awinop:om:';
+function omStore(u){try{const raw=localStorage.getItem(OM_KEY+u);return raw?JSON.parse(raw):null}catch{return null}}
+function omPrune(){
+  try{
+    const items=[];
+    for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(OM_KEY)){let t=0;try{t=JSON.parse(localStorage.getItem(k)).t}catch{}items.push([k,t])}}
+    items.sort((a,b)=>a[1]-b[1]).slice(0,Math.ceil(items.length/2)+1).forEach(([k])=>localStorage.removeItem(k));
+  }catch{}
+}
+function omSave(u,data){
+  try{
+    const text=JSON.stringify({t:Date.now(),d:data});
+    if(text.length>700000)return;
+    try{localStorage.setItem(OM_KEY+u,text)}catch{omPrune();localStorage.setItem(OM_KEY+u,text)}
+  }catch{}
+}
+let omActive=0;const omWaiters=[];
+async function omSlot(){if(omActive>=3)await new Promise(r=>omWaiters.push(r));omActive++}
+function omRelease(){omActive--;const n=omWaiters.shift();if(n)n()}
+/* Open-Meteo has a free request limit: answers are kept for an hour (also across reloads), at most 3 requests run at once,
+   and if the limit is hit an older saved answer (up to 12 h) is used instead of failing. */
+const j=u=>{
+  const om=u.includes('open-meteo.com');
+  if(om){const c=jCache.get(u);if(c&&Date.now()-c.t<OM_TTL)return c.p}
+  const p=(async()=>{
+    if(om){const st=omStore(u);if(st&&Date.now()-st.t<OM_TTL)return st.d}
+    if(om)await omSlot();
+    try{
+      const r=await fetchRetry(u);
+      if(!r.ok){
+        if(om){const st=omStore(u);if(st&&Date.now()-st.t<OM_STALE){console.warn('Open-Meteo unavailable, using saved data',r.status);return st.d}}
+        throw new Error(r.status===429&&om?'Open-Meteo request limit reached (HTTP 429). Please wait a few minutes and try again. Loaded forecasts are kept for an hour.':r.status+' '+u);
+      }
+      const data=await r.json();
+      if(om)omSave(u,data);
+      return data;
+    }finally{if(om)omRelease()}
+  })();
+  if(om){jCache.set(u,{t:Date.now(),p});p.catch(()=>jCache.delete(u))}
+  return p;
+};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const f=(v,u='',d=0)=>v==null||!isFinite(v)?'–':v.toFixed(d)+u;
+const WEBCAM_CATALOG_URL='https://www.swisswebcams.ch/scripts/data/mapdata.js';
+const WEBCAM_RADIUS_M=30000,WEBCAM_LIMIT=12;
+const webcamIcon=L.divIcon({
+  className:'webcam-marker',
+  html:'<span class="webcam-marker-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13.5" r="3.5"/></svg></span>',
+  iconSize:[28,28],iconAnchor:[14,14]
+});
+let webcamCatalogPromise=null,webcamSearchToken=0;
+const webcamsById=new Map();
+const webcamMarkersById=new Map();
+let highlightedWebcamId=null;
+function highlightWebcam(id){
+  if(highlightedWebcamId===id)return;
+  clearWebcamHighlight();
+  const marker=webcamMarkersById.get(id);
+  if(!marker)return;
+  highlightedWebcamId=id;
+  marker.setZIndexOffset(1000);
+  marker.getElement()?.classList.add('is-highlighted');
+  marker.openTooltip();
+}
+function clearWebcamHighlight(id){
+  if(id!==undefined&&highlightedWebcamId!==id)return;
+  if(highlightedWebcamId===null)return;
+  const marker=webcamMarkersById.get(highlightedWebcamId);
+  if(marker){
+    marker.setZIndexOffset(0);
+    marker.getElement()?.classList.remove('is-highlighted');
+    marker.closeTooltip();
+  }
+  highlightedWebcamId=null;
+}
+function loadWebcamCatalog(){
+  if(Array.isArray(window.MAPDATA)&&window.MAPDATA.length)return Promise.resolve(window.MAPDATA);
+  if(!webcamCatalogPromise){
+    webcamCatalogPromise=new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      script.src=WEBCAM_CATALOG_URL;
+      script.onload=()=>{
+        script.remove();
+        if(Array.isArray(window.MAPDATA))resolve(window.MAPDATA);
+        else reject(new Error('SwissWebcams returned an invalid camera catalog.'));
+      };
+      script.onerror=()=>{
+        script.remove();
+        reject(new Error('Could not load the SwissWebcams camera catalog.'));
+      };
+      document.head.appendChild(script);
+    }).catch(error=>{
+      webcamCatalogPromise=null;
+      throw error;
+    });
+  }
+  return webcamCatalogPromise;
+}
+const WEBCAM_MAX_AGE_MS=2*24*3600*1000,webcamAgeCache=new Map();
+/* Age of the current image from the Last-Modified header; null when it can't be read (e.g. blocked by CORS). */
+function webcamAge(camera){
+  if(!webcamAgeCache.has(camera.id))webcamAgeCache.set(camera.id,(async()=>{
+    const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),6000);
+    try{
+      const r=await fetch(camera.preview,{method:'HEAD',signal:ctl.signal});
+      const ts=Date.parse(r.headers.get('last-modified')||'');
+      return Number.isFinite(ts)?Math.max(0,Date.now()-ts):null;
+    }catch{return null}finally{clearTimeout(timer)}
+  })());
+  return webcamAgeCache.get(camera.id);
+}
+function webcamAgeText(ms){
+  if(ms==null)return'age unknown';
+  const h=ms/3600000;
+  return`updated ${h<1?Math.max(1,Math.round(ms/60000))+' min':h<48?Math.round(h)+' h':Math.round(h/24)+' d'} ago`;
+}
+function webcamUrls(id){
+  const suffix=id.slice(-2),base=`https://images-webcams.windy.com/${suffix}/${id}/current`;
+  return{
+    preview:`${base}/preview/${id}.jpg`,
+    full:`${base}/full/${id}.jpg`,
+    page:`https://www.swisswebcams.ch/webcam/${id}`
+  };
+}
+function renderNearbyWebcams(cameras,token,stats={old:0,unknown:0}){
+  if(token!==webcamSearchToken)return;
+  webcamsById.clear();
+  clearWebcamHighlight();
+  webcamMarkersById.clear();
+  webcamLayer.clearLayers();
+  $('webcamStatus').textContent=`${cameras.length} webcams shown, ${stats.old} older than 2 days skipped.`;
+  cameras.forEach(camera=>{
+    webcamsById.set(camera.id,camera);
+    const tip=`<div class="webcam-tip"><img src="${esc(camera.preview)}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'webcam-placeholder',textContent:'Preview unavailable'}))"><b>${esc(camera.title)}</b><span>${(camera.distance/1000).toFixed(1)} km from ${esc(camera.locationName)} · ${webcamAgeText(camera.ageMs)}</span></div>`;
+    const marker=L.marker([camera.lat,camera.lng],{icon:webcamIcon,title:''})
+      .bindTooltip(tip,{direction:'top',opacity:1,className:'webcam-tooltip',offset:[0,-14]})
+      .on('click',()=>openWebcamPreview(camera))
+      .addTo(webcamLayer);
+    webcamMarkersById.set(camera.id,marker);
+  });
+}
+async function loadNearbyWebcams(locations,token,focus=null){
+  try{
+    if(!locations.length)throw new Error('No forecast locations are available.');
+    const catalog=await loadWebcamCatalog();
+    if(token!==webcamSearchToken)return;
+    const candidates=catalog.map(entry=>{
+      const id=String(entry.webcamid??''),lat=Number(entry.lat),lng=Number(entry.lng);
+      if(!/^\d+$/.test(id)||!Number.isFinite(lat)||!Number.isFinite(lng))return null;
+      return{id,title:String(entry.titel||`Webcam ${id}`),lat,lng,...webcamUrls(id)};
+    }).filter(Boolean);
+    const selected=new Map(),oldIds=new Set(),stats={old:0,unknown:0};
+    const norm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+    const words=focus?norm(focus.name).split(' ').filter(w=>w.length>3&&!['area','resort','region','arena','bergbahnen','skigebiet'].includes(w)):[];
+    const nameMatch=c=>words.some(w=>norm(c.title).includes(w));
+    $('webcamStatus').textContent='Checking webcam image ages…';
+    const process=async(location,isFocus)=>{
+      const limit=isFocus?8:focus?2:Math.ceil(WEBCAM_LIMIT/locations.length);
+      const nearby=candidates.map(camera=>({...camera,distance:location.ll.distanceTo([camera.lat,camera.lng]),locationName:location.name}))
+        .filter(camera=>isFocus?(camera.distance<=WEBCAM_RADIUS_M&&(nameMatch(camera)||camera.distance<=8000)):camera.distance<=WEBCAM_RADIUS_M)
+        .sort((a,b)=>isFocus?(Number(nameMatch(b))-Number(nameMatch(a)))||a.distance-b.distance:a.distance-b.distance);
+      let added=0,checked=0;
+      for(const camera of nearby){
+        if(selected.has(camera.id))continue;
+        if(++checked>25)break;
+        const age=await webcamAge(camera);
+        if(token!==webcamSearchToken)return;
+        if(age!=null&&age>WEBCAM_MAX_AGE_MS){oldIds.add(camera.id);continue}
+        if(selected.has(camera.id))continue;
+        selected.set(camera.id,{...camera,ageMs:age});
+        if(++added>=limit)break;
+      }
+    };
+    if(focus)await process({ll:focus.ll,name:focus.name},true);
+    if(token!==webcamSearchToken)return;
+    await Promise.all(locations.map(l=>process(l,false)));
+    stats.old=oldIds.size;stats.unknown=[...selected.values()].filter(c=>c.ageMs==null).length;
+    renderNearbyWebcams(Array.from(selected.values()),token,stats);
+  }catch(error){
+    if(token!==webcamSearchToken)return;
+    $('webcamStatus').textContent=`Could not load nearby webcams: ${error.message}`;
+    console.warn('Could not load nearby webcams',error);
+  }
+}
+function openWebcamPreview(camera){
+  const dialog=$('webcamDialog'),image=$('webcamLarge'),unavailable=$('webcamUnavailable');
+  $('webcamDialogTitle').textContent=camera.title;
+  $('webcamDistance').textContent=`${(camera.distance/1000).toFixed(1)} km from ${camera.locationName} · ${webcamAgeText(camera.ageMs)}`;
+  $('webcamSource').href=camera.page;
+  image.alt=camera.title;
+  image.hidden=false;
+  unavailable.hidden=true;
+  let triedPreview=false;
+  image.onload=()=>{image.hidden=false;unavailable.hidden=true};
+  image.onerror=()=>{
+    if(!triedPreview){
+      triedPreview=true;
+      image.src=camera.preview;
+    }else{
+      image.hidden=true;
+      unavailable.hidden=false;
+    }
+  };
+  image.src=camera.full;
+  if(!dialog.open)dialog.showModal();
+}
+$('webcamClose').onclick=()=>$('webcamDialog').close();
+$('webcamDialog').addEventListener('click',event=>{
+  if(event.target===$('webcamDialog'))$('webcamDialog').close();
+});
+
+/* ---------- MeteoSwiss point list ---------- */
+let ALL=null,POINTS_PROMISE=null;
+function loadPoints(){
+  if(ALL)return Promise.resolve(ALL);
+  if(!POINTS_PROMISE)POINTS_PROMISE=(async()=>{
+    try{const c=localStorage.getItem('msPoints_v3');if(c){ALL=JSON.parse(c);return ALL}}catch(e){}
+    const r=await fetch(POINTS_URL);if(!r.ok)throw new Error(r.status+' '+POINTS_URL);
+    const lines=new TextDecoder('latin1').decode(await r.arrayBuffer()).split(/\r?\n/).filter(Boolean);
+    const sep=lines[0].includes(';')?';':',';
+    const H=lines[0].split(sep).map(s=>s.trim().toLowerCase()),ix=re=>H.findIndex(h=>re.test(h));
+    const iN=ix(/point_name|name/),iType=ix(/point_type_en/),iA=ix(/height|alt|masl/),iLa=ix(/wgs84.*lat|lat/),iLo=ix(/wgs84.*lon|lon/);
+    ALL=lines.slice(1).map(l=>{const c=l.split(sep);return{name:c[iN],type:c[iType],alt:+c[iA],lat:+c[iLa],lng:+c[iLo]}}).filter(p=>p.name&&isFinite(p.alt)&&isFinite(p.lat)&&isFinite(p.lng));
+    try{localStorage.setItem('msPoints_v3',JSON.stringify(ALL))}catch(e){}
+    return ALL;
+  })();
+  return POINTS_PROMISE.catch(e=>{POINTS_PROMISE=null;throw e});
+}
+function showMeteoPoints(points){
+  meteoLayer.clearLayers();
+  points.forEach(p=>L.circleMarker([p.lat,p.lng],{renderer:meteoRenderer,radius:1.6,stroke:false,fillColor:'#a9d8f2',fillOpacity:.65,interactive:false}).addTo(meteoLayer));
+}
+function interpolateColor(a,b,t){
+  const c=[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t));
+  return'#'+c.map(v=>v.toString(16).padStart(2,'0')).join('');
+}
+function meteoForecastUrl(point){
+  const slug=point.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+  return`https://www.meteoswiss.admin.ch/local-forecasts/${slug}.html#forecast-tab=detail-view`;
+}
+async function findPoints(ll){
+  const all=await loadPoints();let R=12000,c=[];
+  while(R<=40000){c=all.map(p=>({...p,d:ll.distanceTo([p.lat,p.lng])})).filter(p=>p.d<R);if(c.length>=8)break;R*=2}
+  if(c.length<3)throw new Error('No MeteoSwiss points near here. Click within Switzerland.');
+  const towns=all.filter(p=>p.type==='Postal code center');
+  if(!towns.length)throw new Error('No town or village MeteoSwiss points are available.');
+  const valley=towns.map(p=>({...p,d:ll.distanceTo([p.lat,p.lng])})).reduce((b,p)=>p.d<b.d?p:b);
+  const otherPoints=c.filter(p=>p.lat!==valley.lat||p.lng!==valley.lng);
+  if(!otherPoints.length)throw new Error('Not enough height difference here. Click closer to a mountain.');
+  const summit=otherPoints.reduce((b,p)=>(p.alt-0.03*p.d>b.alt-0.03*b.d)?p:b);
+  if(valley.alt>=summit.alt-100)throw new Error('Not enough height difference here. Click closer to a mountain.');
+  const target=(valley.alt+summit.alt)/2,cen=L.latLng((valley.lat+summit.lat)/2,(valley.lng+summit.lng)/2);
+  const midCandidates=c.filter(p=>(p.lat!==summit.lat||p.lng!==summit.lng)&&(p.lat!==valley.lat||p.lng!==valley.lng));
+  if(!midCandidates.length)throw new Error('Not enough distinct MeteoSwiss points here. Click elsewhere.');
+  const mid=midCandidates.reduce((b,p)=>{const s=q=>Math.abs(q.alt-target)+0.03*cen.distanceTo([q.lat,q.lng]);return s(p)<s(b)?p:b});
+  const pts=[['valley',valley],['mid',mid],['peak',summit]].map(([key,p])=>({key,name:p.name,elev:Math.round(p.alt),ll:L.latLng(p.lat,p.lng),meteoUrl:meteoForecastUrl(p)}));
+  const low=pts[0].elev,range=pts[2].elev-low;
+  pts.forEach(p=>p.color=interpolateColor(VALLEY_COLOR,SUMMIT_COLOR,Math.max(0,Math.min(1,(p.elev-low)/range))));
+  return pts;
+}
+/* Original selection, with the route's start (its low end) used as the click location. */
+async function findPointsForRoute(profile){
+  const pts=await findPoints(profile[0].ll);
+  pts.forEach(p=>{
+    let dr=Infinity,at=null;
+    for(const q of profile){const x=q.ll.distanceTo(p.ll);if(x<dr){dr=x;at=q.ll}}
+    p.routeKm=dr/1000;p.routeLL=at;
+  });
+  return pts;
+}
+loadPoints().then(points=>{
+  showMeteoPoints(points);
+  analyse(DEFAULT_VALLEY);
+}).catch(e=>console.warn('Could not load MeteoSwiss points',e));
+
+/* ---------- Forecast ---------- */
+async function forecast(p){
+  const params=`latitude=${p.ll.lat}&longitude=${p.ll.lng}&elevation=${p.elev}&timezone=Europe/Zurich&past_days=3&forecast_days=5`;
+  const[d,swissEnsemble,dwdEnsemble]=await Promise.all([
+    j(`https://api.open-meteo.com/v1/forecast?${params}&models=${MODEL}&hourly=temperature_2m,precipitation,snowfall,snowfall_height,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,sunshine_duration,freezing_level_height,snow_depth&daily=sunrise,sunset`),
+    j(`https://ensemble-api.open-meteo.com/v1/ensemble?${params}&models=${SWISS_ENSEMBLE_MODEL}&hourly=precipitation`).catch(error=>{console.warn('Could not load MeteoSwiss precipitation uncertainty',error);return null}),
+    j(`https://ensemble-api.open-meteo.com/v1/ensemble?${params}&models=${FALLBACK_ENSEMBLE_MODEL}&hourly=precipitation`).catch(error=>{console.warn('Could not load fallback precipitation uncertainty',error);return null})
+  ]);
+  p.h=d.hourly;p.d=d.daily;
+  if(swissEnsemble?.hourly)p.swissEnsemble=swissEnsemble.hourly;
+  if(dwdEnsemble?.hourly)p.dwdEnsemble=dwdEnsemble.hourly;
+  const hr=+new Intl.DateTimeFormat('en-GB',{hour:'numeric',hour12:false,timeZone:'Europe/Zurich'}).format(new Date());
+  const now=72+hr,sum=(a,x,y)=>a.slice(x,y).reduce((s,v)=>s+(v||0),0);
+  p.nowIndex=now;
+  p.depth=p.h.snow_depth[now]!=null?p.h.snow_depth[now]*100:null;
+  p.new24=sum(p.h.snowfall,now-23,now+1);p.new72=sum(p.h.snowfall,now-71,now+1);
+}
+
+async function loadObservedStations(points){
+  const response=await j(`${OBSERVATION_API}/timepoint/TEMPERATURE_AIR/current/geojson`);
+  const stations=(response.features||[]).map(feature=>{
+    const properties=feature.properties||{},coordinates=feature.geometry?.coordinates||[];
+    const longitude=Number(coordinates[0]),latitude=Number(coordinates[1]),elevation=Number(properties.elevation);
+    if(!properties.network||!properties.code||!Number.isFinite(longitude)||!Number.isFinite(latitude)||!Number.isFinite(elevation))return null;
+    return{
+      network:String(properties.network),code:String(properties.code),
+      name:String(properties.label||properties.code),elevation,
+      ll:L.latLng(latitude,longitude)
+    };
+  }).filter(Boolean);
+  if(!stations.length)throw new Error('No measured weather stations were returned by WhiteRisk.');
+  const dataCache=new Map();
+  return Promise.all(points.map(async point=>{
+    const nearest=stations.reduce((best,station)=>{
+      const distanceKm=point.ll.distanceTo(station.ll)/1000;
+      return !best||distanceKm<best.distanceKm?{station,distanceKm}:best;
+    },null);
+    const {station,distanceKm}=nearest,key=`${station.network}/${station.code}`;
+    try{
+      let request=dataCache.get(key);
+      if(!request){
+        request=j(`${OBSERVATION_API}/timeseries/week/current/${encodeURIComponent(station.network)}/${encodeURIComponent(station.code)}/`);
+        dataCache.set(key,request);
+      }
+      return{station,distanceKm,data:await request};
+    }catch(error){
+      console.warn(`Could not load WhiteRisk observations for ${station.name}`,error);
+      return{station,distanceKm,error:error.message};
+    }
+  }));
+}
+
+/* If one measurement station is the nearest for several locations, show it only for the location whose altitude is closest to the station's. */
+function dedupeObservations(pts){
+  const best=new Map(),keyOf=st=>`${st.network}/${st.code}`;
+  pts.forEach(p=>{
+    const st=p.observed?.station;if(!st)return;
+    const gap=Math.abs(p.elev-st.elevation),cur=best.get(keyOf(st));
+    if(!cur||gap<cur.gap)best.set(keyOf(st),{p,gap});
+  });
+  pts.forEach(p=>{const st=p.observed?.station;if(st&&best.get(keyOf(st)).p!==p)p.observed=null});
+}
+const observationTimeFormat=new Intl.DateTimeFormat('en-GB',{
+  timeZone:'Europe/Zurich',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'
+});
+function observationLocalTime(timestamp){
+  const parts=Object.fromEntries(observationTimeFormat.formatToParts(new Date(timestamp))
+    .filter(part=>part.type!=='literal').map(part=>[part.type,part.value]));
+  return{date:`${parts.year}-${parts.month}-${parts.day}`,hour:Number(parts.hour)};
+}
+function observedDayRows(point,key,day){
+  const date=point.h.time[(3+day)*24]?.slice(0,10);
+  if(!date)return[];
+  return(point.observed?.data?.[key]||[])
+    .filter(row=>Number.isFinite(row.value)&&observationLocalTime(row.timestamp).date===date)
+    .sort((a,b)=>a.timestamp.localeCompare(b.timestamp));
+}
+function observedHourly(point,key,day,aggregation='mean'){
+  const bins=Array.from({length:24},()=>[]);
+  const date=point.h.time[(3+day)*24]?.slice(0,10);
+  if(!date||!point.observed?.data?.[key])return bins.map(()=>null);
+  point.observed.data[key].forEach(row=>{
+    if(!Number.isFinite(row.value))return;
+    const local=observationLocalTime(row.timestamp);
+    if(local.date===date&&local.hour>=0&&local.hour<24)bins[local.hour].push(row.value);
+  });
+  return bins.map(values=>{
+    if(!values.length)return null;
+    return aggregation==='max'?Math.max(...values):values.reduce((sum,value)=>sum+value,0)/values.length;
+  });
+}
+function observedStationSuffix(point,day){
+  if(day>=0||point.observationError||!point.observed||point.observed.error)return '';
+  const station=point.observed.station;
+  const stationUrl=`https://whiterisk.ch/en/conditions/measurements/station/${encodeURIComponent(station.network)}/${encodeURIComponent(station.code)}`;
+  return` · Obs. <a href="${esc(stationUrl)}" target="_blank" rel="noopener noreferrer">${esc(station.name)}</a> ${station.elevation}m`;
+}
+
+function precipitationMembers(ensemble){
+  return Object.keys(ensemble||{})
+    .filter(key=>/^precipitation_member\d+$/.test(key))
+    .map(key=>ensemble[key]);
+}
+function precipitationRangeAt(p,index){
+  for(const ensemble of [p.swissEnsemble,p.dwdEnsemble]){
+    const values=precipitationMembers(ensemble).map(member=>member[index]).filter(Number.isFinite);
+    if(values.length)return{min:Math.min(...values),max:Math.max(...values)};
+  }
+  return null;
+}
+function precipitationDailyRange(p,start,end){
+  for(const ensemble of [p.swissEnsemble,p.dwdEnsemble]){
+    const totals=precipitationMembers(ensemble).map(member=>{
+      const values=member.slice(start,end);
+      if(values.length!==end-start||!values.every(Number.isFinite))return null;
+      return values.reduce((sum,value)=>sum+value,0);
+    }).filter(Number.isFinite);
+    if(totals.length)return{min:Math.min(...totals),max:Math.max(...totals)};
+  }
+  return null;
+}
+function allPrecipitationMembers(p){
+  return precipitationMembers(p.swissEnsemble).concat(precipitationMembers(p.dwdEnsemble));
+}
+
+/* ---------- Compact charts (viewBox 340 wide) ---------- */
+function chart(P,day,scale){
+  const s=(3+day)*24,e=s+24,sl=k=>P.h[k].slice(s,e);
+  const T=sl('temperature_2m'),PR=sl('precipitation'),SN=sl('snowfall'),W=sl('wind_speed_10m'),WD=sl('wind_direction_10m'),G=sl('wind_gusts_10m'),SU=sl('sunshine_duration'),C=sl('cloud_cover');
+  const actualTemperature=day<0?observedHourly(P,'temperatureAir',day):[];
+  const actualWind=day<0?observedHourly(P,'windVelocityMean',day):[];
+  const precipitationRanges=Array.from({length:24},(_,i)=>precipitationRangeAt(P,s+i));
+  const w=340,pl=38,pr=28,x=i=>pl+i*(w-pl-pr)/23;
+  const grid=(top,bottom)=>Array.from({length:8},(_,i)=>i*3).map(i=>`<line x1="${x(i)}" x2="${x(i)}" y1="${top}" y2="${bottom}" stroke="#34434b" stroke-width="0.7"/>`).join('');
+  const ax=y=>Array.from({length:8},(_,i)=>i*3).map(i=>`<text x="${x(i)}" y="${y}" font-size="9" text-anchor="middle" fill="#a9bac2">${String(i).padStart(2,'0')}</text>`).join('');
+  const hourOf=t=>{if(!t)return null;const p=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Zurich',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(t));return +(p.find(v=>v.type==='hour').value)+(+p.find(v=>v.type==='minute').value)/60};
+  const sunTimes=[['rise',hourOf(P.d?.sunrise?.[3+day])],['set',hourOf(P.d?.sunset?.[3+day])]].filter(v=>v[1]!=null&&v[1]>=0&&v[1]<=23);
+  const clock=hour=>{const mins=Math.round(hour*60)%1440;return`${String(Math.floor(mins/60)).padStart(2,'0')}:${String(mins%60).padStart(2,'0')}`};
+  const nightShade=(top,bottom)=>{
+    const rise=sunTimes.find(([kind])=>kind==='rise')?.[1],set=sunTimes.find(([kind])=>kind==='set')?.[1];
+    if(rise==null||set==null)return'';
+    const shade=(start,end)=>`<rect x="${start}" y="${top}" width="${Math.max(0,end-start)}" height="${bottom-top}" fill="#89949a" fill-opacity=".2"/>`;
+    return shade(pl,x(rise))+shade(x(set),w-pr);
+  };
+  const sunTimeLabels=top=>sunTimes.map(([,hour])=>`<text x="${x(hour)+2}" y="${top+7}" font-size="7" fill="#a9bac2">${clock(hour)}</text>`).join('');
+  const zurichNow=(()=>{
+    const parts=new Intl.DateTimeFormat('en-GB',{hour:'numeric',minute:'numeric',hour12:false,timeZone:'Europe/Zurich'}).formatToParts(new Date());
+    const g=t=>+parts.find(q=>q.type===t).value;
+    return{h:g('hour')%24,m:g('minute')};
+  })();
+  const nowHour=Math.min(23,zurichNow.h+zurichNow.m/60);
+  const nowLine=(top,bottom)=>day===0?`<line x1="${x(nowHour).toFixed(1)}" x2="${x(nowHour).toFixed(1)}" y1="${top}" y2="${bottom}" stroke="#fff" stroke-width="1" stroke-dasharray="2 2" opacity=".9"><title>Now (${String(zurichNow.h).padStart(2,'0')}:${String(zurichNow.m).padStart(2,'0')})</title></line>`:'';
+  const tmin=scale.tmin,tmax=scale.tmax,ty=v=>8+(tmax-v)/(tmax-tmin||1)*80;
+  const linePath=(values,scaleY)=>{
+    let active=false,path='';
+    values.forEach((value,i)=>{
+      if(!Number.isFinite(value)){active=false;return}
+      path+=`${active?'L':'M'}${x(i).toFixed(1)},${scaleY(value).toFixed(1)}`;
+      active=true;
+    });
+    return path;
+  };
+  const pm=scale.precip,py=v=>96-v/pm*88;
+  const rangeBars=precipitationRanges.map((range,i)=>{
+    if(!range||range.min==null||range.max==null)return'';
+    const px=x(i),top=py(range.max),bottom=py(range.min);
+    return`<line x1="${px}" x2="${px}" y1="${top}" y2="${bottom}" stroke="#9ec9f0" stroke-width="1.2"/><line x1="${px-3}" x2="${px+3}" y1="${top}" y2="${top}" stroke="#9ec9f0" stroke-width="1.2"/><line x1="${px-3}" x2="${px+3}" y1="${bottom}" y2="${bottom}" stroke="#9ec9f0" stroke-width="1.2"/>`;
+  }).join('');
+  const bars=PR.map((value,i)=>{
+    const h=(value||0)/pm*88,sn=SN[i]>=(value||0)*0.5&&value>0;
+    return`<rect x="${x(i)-2}" y="${96-h}" width="4" height="${h}" fill="${sn?'#9ec9f0':'#2f6fb5'}"/>`;
+  }).join('');
+  const tl=T.map((v,i)=>`${i?'L':'M'}${x(i).toFixed(1)},${ty(v).toFixed(1)}`).join('');
+  const actualTemperaturePath=linePath(actualTemperature,ty);
+  const c1=`<svg class="ch" viewBox="0 0 ${w} 106">${nightShade(8,96)}${grid(8,96)}<line x1="${pl}" x2="${w-pr}" y1="${ty(0)}" y2="${ty(0)}" stroke="#718792" stroke-dasharray="3 3"/><line x1="${pl}" x2="${pl}" y1="8" y2="96" stroke="#51636c"/><line x1="${w-pr}" x2="${w-pr}" y1="8" y2="96" stroke="#51636c"/>${rangeBars}${bars}<path d="${tl}" fill="none" stroke="#ff766c" stroke-width="2"/>${actualTemperaturePath?`<path d="${actualTemperaturePath}" fill="none" stroke="#e5c7ff" stroke-width="1.5" stroke-dasharray="2 2"><title>Measured air temperature at ${esc(P.observed?.station?.name||'nearby station')}</title></path>`:''}${sunTimeLabels(8)}<text x="${pl-3}" y="12" font-size="9" text-anchor="end" fill="#ff938a">${tmax.toFixed(0)}°</text><text x="${pl-3}" y="88" font-size="9" text-anchor="end" fill="#ff938a">${tmin.toFixed(0)}°</text><text x="${w-pr+3}" y="${py(pm)+3}" font-size="8" text-anchor="start" fill="#69b8ff">${pm.toFixed(0)}mm</text><text x="${w-pr+3}" y="99" font-size="8" text-anchor="start" fill="#69b8ff">0mm</text><g transform="translate(${w-pr+14} 44)" stroke="#9ec9f0" stroke-width="1.1" stroke-linecap="round" fill="none"><path d="M0-4V4M-3.5-2 3.5 2M-3.5 2 3.5-2"/><rect x="-7" y="-7" width="14" height="14" fill="transparent" stroke="none"/><title>Snowfall</title></g><g transform="translate(${w-pr+14} 62)"><path d="M0-4C2-1 3 .5 3 2a3 3 0 0 1-6 0C-3 .5-2-1 0-4Z" fill="#2f6fb5"/><rect x="-7" y="-7" width="14" height="14" fill="transparent" stroke="none"/><title>Rainfall</title></g>${nowLine(8,96)}</svg>`;
+  const wm=scale.wind,wy=v=>62-v/wm*34,wp=a=>linePath(a,wy),
+    /* a missing hour is not 0: skip it and bridge the gap; a gust can never be below the mean wind, so such values count as missing too */
+    fillGaps=a=>{const o=a.slice();for(let i=0;i<o.length;i++){if(Number.isFinite(o[i]))continue;let l=i-1;while(l>=0&&!Number.isFinite(a[l]))l--;let r=i+1;while(r<a.length&&!Number.isFinite(a[r]))r++;if(l>=0&&r<a.length)o[i]=a[l]+(a[r]-a[l])*(i-l)/(r-l)}return o},
+    Wc=fillGaps(W.map(v=>Number.isFinite(v)?v:null)),
+    Gc=fillGaps(G.map((v,i)=>Number.isFinite(v)&&!(Number.isFinite(W[i])&&v<W[i]-0.5)?v:null)),actualWindPath=linePath(actualWind,wy);
+  const directions=['N','NE','E','SE','S','SW','W','NW'];
+  const windArrows=WD.map((direction,i)=>{
+    if(!Number.isFinite(direction))return'';
+    const compass=directions[Math.round(direction/45)%8];
+    return`<g transform="translate(${x(i).toFixed(1)} 12) rotate(${direction})" fill="none" stroke="#e7edf0" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M0 4V-4M-2 -1L0 -4L2 -1"/><title>Wind from ${compass} (${Math.round(direction)}°)</title></g>`;
+  }).join('');
+  const c2=`<svg class="ch" viewBox="0 0 ${w} 68">${windArrows}${nightShade(24,62)}${grid(24,62)}<line x1="${pl}" x2="${pl}" y1="24" y2="62" stroke="#51636c"/><line x1="${pl}" x2="${w-pr}" y1="62" y2="62" stroke="#51636c"/><path d="${wp(Gc)}" fill="none" stroke="#a9bac2" stroke-width="1.3" stroke-dasharray="3 2"/><path d="${wp(Wc)}" fill="none" stroke="#55c9a0" stroke-width="2"/>${actualWindPath?`<path d="${actualWindPath}" fill="none" stroke="#e5c7ff" stroke-width="1.5" stroke-dasharray="2 2"><title>Measured mean wind speed at ${esc(P.observed?.station?.name||'nearby station')}</title></path>`:''}<text x="${pl-3}" y="29" font-size="8" text-anchor="end" fill="#55c9a0">${wm.toFixed(0)} km/h</text><text x="${pl-3}" y="61" font-size="8" text-anchor="end" fill="#55c9a0">0</text>${nowLine(4,62)}</svg>`;
+  const sm=scale.sun;
+  const sy=v=>28-(v||0)/3600/sm*24;
+  const clearSkyBars=C.map((cloud,i)=>{
+    if(!Number.isFinite(cloud)||cloud>=100)return'';
+    const clearHours=(100-cloud)/100,height=clearHours/sm*24;
+    return`<rect x="${x(i)-3}" y="${(28-height).toFixed(1)}" width="6" height="${height.toFixed(1)}" fill="#69b8ff"><title>Clear-sky equivalent ${clearHours.toFixed(2)} h · cloud cover ${Math.round(cloud)}%</title></rect>`;
+  }).join('');
+  const c3=`<svg class="ch" viewBox="0 0 ${w} 38">${nightShade(4,28)}${grid(4,28)}${clearSkyBars}<line x1="${pl}" x2="${pl}" y1="4" y2="28" stroke="#51636c"/><line x1="${pl}" x2="${w-pr}" y1="28" y2="28" stroke="#51636c"/>${SU.map((v,i)=>{const h=(v||0)/3600/sm*24;return`<rect x="${x(i)-3}" y="${sy(v)}" width="6" height="${h}" fill="#f5c451"/>`}).join('')}<text x="${pl-3}" y="8" font-size="8" text-anchor="end" fill="#f5c451">${sm.toFixed(1)} h</text><text x="${pl-3}" y="27" font-size="8" text-anchor="end" fill="#f5c451">0</text>${ax(37)}<g transform="translate(${w-pr+14} 9)" stroke="#f5c451" stroke-width="1" stroke-linecap="round"><circle r="2.4" fill="#f5c451" stroke="none"/><path d="M0-5V-3.6M0 3.6V5M-5 0H-3.6M3.6 0H5M-3.5-3.5-2.5-2.5M2.5 2.5 3.5 3.5M-3.5 3.5-2.5 2.5M2.5-2.5 3.5-3.5"/><rect x="-7" y="-7" width="14" height="14" fill="transparent" stroke="none"/><title>Sunshine hours</title></g><g transform="translate(${w-pr+14} 21)"><path d="M-4.2 3h8a2.6 2.6 0 0 0 .3-5.2 3.6 3.6 0 0 0-6.9-.8A3 3 0 0 0-4.2 3Z" fill="#69b8ff"/><rect x="-7" y="-7" width="14" height="14" fill="transparent" stroke="none"/><title>No cloud cover</title></g>${nowLine(0,30)}</svg>`;
+  const sunRise=sunTimes.find(([kind])=>kind==='rise')?.[1],sunSet=sunTimes.find(([kind])=>kind==='set')?.[1];
+  const isNightHour=i=>sunRise!=null&&sunSet!=null?(i+.5<sunRise||i+.5>sunSet):(i<7||i>=18);
+  const hourSymbols=Array.from({length:24},(_,i)=>weatherSymbol(C[i],PR[i],SN[i],(x(i)-5.5).toFixed(1),1.5,11,{detailed:true,night:isNightHour(i)})).join('');
+  const c0=`<svg class="ch" viewBox="0 0 ${w} 15">${nightShade(0,15)}${hourSymbols}${nowLine(0,15)}</svg>`;
+  return c0+c1+c2+c3;
+}
+/* ---------- Official map overlays ---------- */
+const overlayLayers={
+  snowDepth:snowDepthLayer,newSnow24:newSnow24Layer,newSnow72:newSnow72Layer,
+  slope:slopeLayer,skiRoutes:skiRoutesLayer,snowshoeRoutes:snowshoeRoutesLayer,
+  radar:radarLayer,avalanche:avalancheLayer
+};
+const overlayTokens={};
+const snowImageUrls={};
+let snowDepthSampler=null;
+const overlayLegendContent={};
+const overlayControlIds={snowDepth:'snowDepthToggle',newSnow24:'newSnow24Toggle',newSnow72:'newSnow72Toggle',slope:'slopeToggle',skiRoutes:'skiRoutesToggle',snowshoeRoutes:'snowshoeRoutesToggle',radar:'radarToggle',avalanche:'avalancheToggle'};
+function renderOverlayLegend(){
+  $('overlayLegend').innerHTML=Object.entries(overlayLegendContent)
+    .filter(([id])=>$(overlayControlIds[id]).checked).map(([,html])=>html).join('');
+}
+function setOverlayLegend(id,html){
+  if(html)overlayLegendContent[id]=html;
+  else delete overlayLegendContent[id];
+  renderOverlayLegend();
+}
+function swissLocalDate(){
+  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{
+    timeZone:'Europe/Zurich',year:'numeric',month:'2-digit',day:'2-digit'
+  }).formatToParts(new Date()).filter(part=>part.type!=='literal').map(part=>[part.type,part.value]));
+  return`${parts.year}-${parts.month}-${parts.day}`;
+}
+async function colorizeSnowMap(blob,colorscale,extent,createOverlay=true){
+  const steps=colorscale.steps||[];
+  if(!steps.length||!steps.every(step=>Number.isFinite(step.start)&&/^#[\da-f]{6}$/i.test(step.color)))throw new Error('WhiteRisk returned an invalid snow-map color scale.');
+  const min=steps[0].start,max=steps[steps.length-1].start;
+  const palette=createOverlay?steps.map(step=>({
+    threshold:min===max?0:Math.floor((step.start-min)/(max-min)*255),
+    color:[1,3,5].map(index=>parseInt(step.color.slice(index,index+2),16))
+  })):[];
+  const image=await createImageBitmap(blob);
+  const canvas=document.createElement('canvas');
+  canvas.width=image.width;
+  canvas.height=image.height;
+  const context=canvas.getContext('2d',{willReadFrequently:true});
+  if(!context){
+    image.close();
+    throw new Error('Could not process the WhiteRisk snow map image.');
+  }
+  context.drawImage(image,0,0);
+  image.close();
+  const pixels=context.getImageData(0,0,canvas.width,canvas.height);
+  const depths=new Float32Array(canvas.width*canvas.height);
+  depths.fill(NaN);
+  for(let i=0;i<pixels.data.length;i+=4){
+    if(pixels.data[i+2]<128){
+      if(createOverlay)pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=pixels.data[i+3]=0;
+      continue;
+    }
+    depths[i/4]=min+(max-min)*pixels.data[i]/255;
+    if(!createOverlay)continue;
+    let colorIndex=0;
+    for(let step=1;step<palette.length&&pixels.data[i]>=palette[step].threshold;step++)colorIndex=step;
+    const color=palette[colorIndex].color;
+    pixels.data[i]=color[0];
+    pixels.data[i+1]=color[1];
+    pixels.data[i+2]=color[2];
+    pixels.data[i+3]=255;
+  }
+  let imageBlob=null;
+  if(createOverlay){
+    context.putImageData(pixels,0,0);
+    imageBlob=await new Promise((resolve,reject)=>canvas.toBlob(result=>{
+      if(result)resolve(result);
+      else reject(new Error('Could not encode the transparent WhiteRisk snow map.'));
+    },'image/png'));
+  }
+  const [minX,minY,maxX,maxY]=extent;
+  const sampleAt=(latlng,emptyValue=null)=>{
+    const point=L.CRS.EPSG3857.project(latlng);
+    const x=Math.floor((point.x-minX)/(maxX-minX)*canvas.width);
+    const y=Math.floor((maxY-point.y)/(maxY-minY)*canvas.height);
+    if(x<0||x>=canvas.width||y<0||y>=canvas.height)return null;
+    const depth=depths[y*canvas.width+x];
+    return Number.isFinite(depth)?depth:emptyValue;
+  };
+  return{imageBlob,sampleAt};
+}
+async function loadSnowImage(kind,date=swissLocalDate(),providedColorscale=null,sampleOnly=false){
+  const base='https://snow-maps-hs.slf.ch/public';
+  const isSnowDepth=kind==='snowDepth';
+  const snowPeriod=kind==='newSnow72'?'HN3D':'HN1D';
+  const url=isSnowDepth
+    ?`${base}/hs/map/HS1D-v2/current/encoded`
+    :`${base}/hn/map/${snowPeriod}/${date}/encoded`;
+  const response=await fetch(url);
+  if(!response.ok){
+    let detail='';
+    try{detail=(await response.json()).code||''}catch{}
+    throw new Error(detail==='OUT_OF_SEASON'?'WhiteRisk has no new-snow map available out of season.':detail==='NO_DATA'?`WhiteRisk has no new-snow data for ${date}.`:`WhiteRisk snow map request failed (${response.status}).`);
+  }
+  const extent=JSON.parse(response.headers.get('ch.slf.snow-maps.extent')||'null');
+  if(!Array.isArray(extent)||extent.length!==4||!extent.every(Number.isFinite))throw new Error('WhiteRisk returned an invalid snow-map extent.');
+  const scaleUrl=isSnowDepth?`${base}/hs/map/colorscale`:`${base}/hn/map/colorscale`;
+  const colorscale=providedColorscale||await j(scaleUrl);
+  const [minX,minY,maxX,maxY]=extent;
+  const bounds=L.latLngBounds(
+    L.CRS.EPSG3857.unproject(L.point(minX,minY)),
+    L.CRS.EPSG3857.unproject(L.point(maxX,maxY))
+  );
+  const processed=await colorizeSnowMap(await response.blob(),colorscale,extent,!sampleOnly);
+  const imageUrl=sampleOnly?null:URL.createObjectURL(processed.imageBlob);
+  const validAt=response.headers.get('ch.slf.snow-maps.valid-at');
+  const alt=kind==='snowDepth'?'WhiteRisk snow depth':`WhiteRisk ${kind==='newSnow72'?'72-hour':'24-hour'} new snow`;
+  const layer=sampleOnly?null:L.imageOverlay(imageUrl,bounds,{opacity:isSnowDepth ? .68 : .45,interactive:false,alt});
+  return{layer,imageUrl,validAt,colorscale,sampleAt:processed.sampleAt};
+}
+function snowHistoryDates(){
+  const today=new Date(`${swissLocalDate()}T12:00:00Z`);
+  return Array.from({length:14},(_,index)=>{
+    const date=new Date(today);
+    date.setUTCDate(date.getUTCDate()-13+index);
+    return date.toISOString().slice(0,10);
+  });
+}
+async function loadSnowHistory(points,token){
+  const base='https://snow-maps-hs.slf.ch/public';
+  const colorscale=await j(`${base}/hn/map/colorscale`);
+  const entries=[],errors=[];
+  for(const date of snowHistoryDates()){
+    if(token!==webcamSearchToken)break;
+    try{
+      const snowMap=await loadSnowImage('newSnow24',date,colorscale,true);
+      entries.push({date,values:points.map(point=>snowMap.sampleAt(point.ll,0))});
+    }catch(error){
+      console.warn(`Could not load WhiteRisk 24-hour snow map for ${date}`,error);
+      errors.push({date,error});
+      entries.push({date,values:points.map(()=>null)});
+    }
+  }
+  return{entries,errors};
+}
+function snowHistoryPanel(){
+  return`<section class="snow-history"><div class="snow-history-label">Snowfall past 2 weeks</div><div id="snowHistoryStatus" class="hint snow-history-status" role="status" aria-live="polite">Loading WhiteRisk 24-hour snow maps…</div><div id="snowHistoryChart"></div></section>`;
+}
+function snowHistoryChartHtml(points,entries){
+  const width=720,height=38,left=22,right=4,top=6,bottom=2,plotWidth=width-left-right,plotHeight=height-top-bottom;
+  const values=entries.flatMap(entry=>entry.values).filter(Number.isFinite);
+  const rawMax=Math.max(1,...values),tickStep=rawMax<=2?0.5:rawMax<=10?2:rawMax<=25?5:10;
+  const max=Math.ceil(rawMax/tickStep)*tickStep;
+  const y=value=>top+plotHeight-(value/max)*plotHeight;
+  const maxLabel=`<text x="${left-3}" y="${(y(max)+3).toFixed(1)}" text-anchor="end" fill="#cbd7dc" font-size="10" font-weight="600">${max}</text>`;
+  const groupWidth=plotWidth/entries.length,barGap=2,barWidth=Math.min(10,(groupWidth-8-(points.length-1)*barGap)/points.length);
+  const daySeparators=Array.from({length:Math.max(0,entries.length-1)},(_,index)=>{
+    const day=index+1,x=left+day*groupWidth,weekMark=day===7;
+    return`<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${top}" y2="${(top+plotHeight).toFixed(1)}" stroke="${weekMark?'#82959d':'#51636c'}" stroke-width="${weekMark?'1.8':'0.9'}"/>`;
+  }).join('');
+  const bars=entries.map((entry,index)=>{
+    const groupStart=left+index*groupWidth+(groupWidth-(barWidth*points.length+barGap*(points.length-1)))/2;
+    const dayBars=points.map((point,pointIndex)=>{
+      const value=entry.values[pointIndex],x=groupStart+pointIndex*(barWidth+barGap);
+      if(!Number.isFinite(value)||value<=0)return'';
+      const barY=y(value),barHeight=top+plotHeight-barY,color=point.color||'#69b8ff';
+      return`<rect x="${x.toFixed(1)}" y="${barY.toFixed(1)}" width="${barWidth.toFixed(1)}" height="${barHeight.toFixed(1)}" rx="1" fill="${color}"/>`;
+    }).join('');
+    return dayBars;
+  }).join('');
+  return`<svg class="snow-history-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Daily 24-hour new snow in centimetres over the past 14 days for ${esc(points.map(point=>point.name).join(', '))}">${maxLabel}${daySeparators}${bars}</svg>`;
+}
+function renderSnowHistoryResult(task,points,token){
+  task.then(result=>{
+    if(token!==webcamSearchToken)return;
+    const status=$('snowHistoryStatus'),chart=$('snowHistoryChart');
+    if(!status||!chart)return;
+    if(result.error){
+      console.warn('Could not load WhiteRisk historical new snow',result.error);
+      status.textContent=`Could not load historical new snow: ${result.error.message}`;
+      return;
+    }
+    const{entries,errors}=result.history;
+    const available=entries.some(entry=>entry.values.some(Number.isFinite));
+    if(!available){
+      status.textContent=errors.length
+        ?'WhiteRisk daily new-snow maps were unavailable for this period.'
+        :'No WhiteRisk new-snow values are available for these locations.';
+      return;
+    }
+    status.textContent=errors.length
+      ?`24-hour WhiteRisk HN1D new snow in cm (valid at 06:00 UTC). Maps unavailable on ${errors.map(item=>item.date).join(', ')}; gaps are left blank.`
+      :'24-hour WhiteRisk HN1D new snow in cm (valid at 06:00 UTC), sampled at each forecast location; transparent map cells count as 0 cm.';
+    const missingSamples=entries.reduce((total,entry)=>total+entry.values.filter(value=>!Number.isFinite(value)).length,0);
+    if(missingSamples)status.textContent+=` ${missingSamples} of ${entries.length*points.length} location-days are outside map coverage and shown as gaps.`;
+    status.hidden=!errors.length&&!missingSamples;
+    chart.innerHTML=snowHistoryChartHtml(points,entries);
+  }).catch(error=>{
+    if(token!==webcamSearchToken)return;
+    console.error('Could not render WhiteRisk historical new snow',error);
+    const status=$('snowHistoryStatus');
+    if(status)status.textContent=`Could not render historical new snow: ${error.message}`;
+  });
+}
+async function fetchElevations(locs){
+  const out=[];
+  for(let i=0;i<locs.length;i+=100){
+    const c=locs.slice(i,i+100),q=new URLSearchParams({latitude:c.map(l=>l.lat.toFixed(5)).join(','),longitude:c.map(l=>l.lng.toFixed(5)).join(',')});
+    const r=await fetchRetry(`https://api.open-meteo.com/v1/elevation?${q}`);
+    if(!r.ok)throw new Error(`Terrain elevation request failed (${r.status}).`);
+    const d=await r.json();
+    if(!Array.isArray(d.elevation)||d.elevation.length!==c.length||!d.elevation.every(Number.isFinite))throw new Error('Terrain elevation service returned an invalid profile.');
+    out.push(...d.elevation);
+  }
+  return out;
+}
+async function loadTerrainProfile(points){
+  const valley=points.find(point=>point.key==='valley');
+  const summit=points.find(point=>point.key==='peak');
+  if(!valley?.ll||!summit?.ll)throw new Error('Valley or summit coordinates are unavailable.');
+  const start=L.CRS.EPSG3857.project(valley.ll),end=L.CRS.EPSG3857.project(summit.ll),sampleCount=99;
+  const locations=[];
+  for(let i=0;i<=sampleCount;i++){
+    const fraction=i/sampleCount;
+    locations.push(L.CRS.EPSG3857.unproject(L.point(
+      start.x+(end.x-start.x)*fraction,
+      start.y+(end.y-start.y)*fraction
+    )));
+  }
+  const params=new URLSearchParams({
+    latitude:locations.map(location=>location.lat.toFixed(5)).join(','),
+    longitude:locations.map(location=>location.lng.toFixed(5)).join(',')
+  });
+  const response=await fetch(`https://api.open-meteo.com/v1/elevation?${params}`);
+  if(!response.ok)throw new Error(`Terrain elevation request failed (${response.status}).`);
+  const data=await response.json();
+  if(!Array.isArray(data.elevation)||data.elevation.length!==locations.length||!data.elevation.every(Number.isFinite)){
+    throw new Error('Terrain elevation service returned an invalid profile.');
+  }
+  return locations.map((ll,index)=>({ll,elev:data.elevation[index]}));
+}
+function sampleSnowDepthProfile(terrainProfile){
+  if(!snowDepthSampler||!terrainProfile?.length)return[];
+  const samples=[];
+  terrainProfile.forEach(({ll,elev})=>{
+    const depth=snowDepthSampler(ll);
+    if(Number.isFinite(depth))samples.push({
+      elev,
+      depth
+    });
+  });
+  const smoothed=samples.map((sample,index)=>{
+    const nearby=samples.slice(Math.max(0,index-2),Math.min(samples.length,index+3))
+      .map(point=>point.depth).filter(Number.isFinite);
+    return nearby.length?{...sample,depth:nearby.reduce((sum,depth)=>sum+depth,0)/nearby.length}:null;
+  }).filter(Boolean);
+  const depthByElevation=new Map();
+  smoothed.forEach(({elev,depth})=>{
+    const elevation=Math.round(elev),aggregate=depthByElevation.get(elevation)||{sum:0,count:0};
+    aggregate.sum+=depth;
+    aggregate.count++;
+    depthByElevation.set(elevation,aggregate);
+  });
+  const grouped=[...depthByElevation].map(([elev,aggregate])=>({elev,depth:aggregate.sum/aggregate.count}))
+    .sort((a,b)=>a.elev-b.elev);
+  const smoothingRadius=150;
+  return grouped.map(point=>{
+    let weightedDepth=0,totalWeight=0;
+    grouped.forEach(candidate=>{
+      const distance=Math.abs(candidate.elev-point.elev);
+      if(distance>smoothingRadius)return;
+      const weight=1-distance/(smoothingRadius+1);
+      weightedDepth+=candidate.depth*weight;
+      totalWeight+=weight;
+    });
+    return{...point,depth:weightedDepth/totalWeight};
+  });
+}
+async function loadRouteProfile(route){
+  const line=route.line,cum=[0];
+  for(let i=1;i<line.length;i++)cum.push(cum[i-1]+line[i-1].distanceTo(line[i]));
+  const total=cum[cum.length-1],count=Math.max(2,Math.min(100,Math.ceil(total/50)+1)),samples=[];
+  let k=1;
+  for(let i=0;i<count;i++){
+    const d=total*i/(count-1);
+    while(k<cum.length-1&&cum[k]<d)k++;
+    const t=Math.min(1,Math.max(0,(d-cum[k-1])/(cum[k]-cum[k-1]||1))),a=line[k-1],c=line[k];
+    samples.push({ll:L.latLng(a.lat+(c.lat-a.lat)*t,a.lng+(c.lng-a.lng)*t),dist:d});
+  }
+  const el=await fetchElevations(samples.map(q=>q.ll));
+  let prof=samples.map((q,i)=>({...q,elev:el[i]}));
+  if(prof[0].elev>prof[prof.length-1].elev)prof=prof.reverse().map(q=>({...q,dist:total-q.dist}));
+  /* A tour that does not return to its start is walked up and skied/walked back down the same line: draw both ways. */
+  const oneWay=prof[prof.length-1].dist,gap=prof[0].ll.distanceTo(prof[prof.length-1].ll);
+  if(gap>Math.max(150,oneWay*0.1)){
+    const back=prof.slice(0,-1).reverse().map(q=>({...q,dist:2*oneWay-q.dist}));
+    prof=prof.concat(back);
+  }
+  prof.isRoute=true;prof.meta={name:route.name,kind:route.kind};
+  return prof;
+}
+/* Route mode: raw samples only, one depth per route sample, no smoothing, no grouping or averaging by height. */
+function sampleRouteSnowDepth(profile){
+  if(!snowDepthSampler||!profile?.length)return[];
+  return profile.map(q=>{const d=snowDepthSampler(q.ll);return{...q,depth:Number.isFinite(d)?d:null}});
+}
+function snowLegendHtml(title,scale){
+  const keys=(scale.steps||[]).map(step=>`<span class="overlay-legend-key"><i style="background:${esc(step.color)}"></i>${esc(step.start)} ${esc(scale.unit||'')}</span>`).join('');
+  return`<div class="overlay-legend-row"><b>${esc(title)}</b>${keys}</div>`;
+}
+function swissLV95ToWgs84(x,y){
+  const east=x>=2000000?x-2000000:x,north=y>=1000000?y-1000000:y;
+  const n=(east-600000)/1000000,r=(north-200000)/1000000;
+  const latitude=(16.9023892+3.238272*r-.270978*n*n-.002528*r*r-.0447*n*n*r-.014*r*r*r)*100/36;
+  const longitude=(2.6779094+4.728982*n+.791484*n*r+.1306*n*r*r-.0436*n*n*n)*100/36;
+  return[longitude,latitude];
+}
+function decodeRadarShape(shape,coords){
+  let i=shape.i,j=shape.j;
+  const points=[];
+  for(let index=0;index<shape.o.length;index++){
+    const offset=parseInt(shape.o.charAt(index),10)/10+.05;
+    const x=i%2===0
+      ?coords.x_min+(coords.x_max-coords.x_min)*(i/2)/(coords.x_count-1)
+      :coords.x_min+(coords.x_max-coords.x_min)*((i-1)/2+offset)/(coords.x_count-1);
+    const y=i%2===0
+      ?coords.y_min+(coords.y_max-coords.y_min)*((j-1)/2+offset)/(coords.y_count-1)
+      :coords.y_min+(coords.y_max-coords.y_min)*(j/2)/(coords.y_count-1);
+    points.push(swissLV95ToWgs84(x*1000,y*1000));
+    const deltaIndex=index*2;
+    if(deltaIndex+1<shape.d.length){
+      i+=shape.d.charCodeAt(deltaIndex)-77;
+      j+=shape.d.charCodeAt(deltaIndex+1)-77;
+    }
+  }
+  return points;
+}
+function radarGeoJson(data){
+  const features=[],areas=data.areas||[];
+  const hasRings=areas.some(area=>(area.shapes||[]).some(group=>group.length>1));
+  const layers=[...new Set(areas.flatMap(area=>(area.shapes||[]).flat().map(shape=>shape.l)))].sort((a,b)=>a-b);
+  layers.forEach(layerIndex=>areas.forEach(area=>{
+    const shapes=area.shapes||[];
+    if(hasRings){
+      const polygons=shapes.filter(group=>group[0]?.l===layerIndex)
+        .map(group=>group.map(shape=>decodeRadarShape(shape,data.coords)).filter(ring=>ring.length>=3))
+        .filter(polygon=>polygon.length);
+      if(polygons.length)features.push({
+        type:'Feature',properties:{color:'#'+area.color},
+        geometry:{type:'MultiPolygon',coordinates:polygons}
+      });
+      return;
+    }
+    shapes.flat().filter(shape=>shape.l===layerIndex).forEach(shape=>{
+      const ring=decodeRadarShape(shape,data.coords);
+      if(ring.length>=3)features.push({
+        type:'Feature',properties:{color:'#'+area.color},
+        geometry:{type:'Polygon',coordinates:[ring]}
+      });
+    });
+  }));
+  return{type:'FeatureCollection',features};
+}
+async function loadLatestRadar(){
+  const base='https://www.meteoswiss.admin.ch/product/output/';
+  const versions=await j(`${base}versions.json`);
+  const version=versions['precipitation/animation'];
+  if(!version)throw new Error('MeteoSwiss radar version is unavailable.');
+  const animation=await j(`${base}precipitation/animation/version__${encodeURIComponent(version)}/en/animation.json`);
+  const pictures=(animation.map_images||[]).flatMap(group=>group.pictures||[]);
+  const measurements=pictures.filter(picture=>picture.data_type==='measurement'&&Number.isFinite(picture.timestamp));
+  const latest=measurements.filter(picture=>picture.timestamp*1000<=Date.now()).sort((a,b)=>b.timestamp-a.timestamp)[0]
+    ||pictures.filter(picture=>Number.isFinite(picture.timestamp)).sort((a,b)=>b.timestamp-a.timestamp)[0];
+  if(!latest?.radar_url)throw new Error('MeteoSwiss has no current radar frame.');
+  const radar=await j(new URL(latest.radar_url,base).href);
+  return{geojson:radarGeoJson(radar),timestamp:latest.timestamp};
+}
+
+/* ---------- Full avalanche bulletin (SLF, CAAML) ---------- */
+const inRing=(pt,r)=>{let c=false;for(let i=0,k=r.length-1;i<r.length;k=i++){const[a,b]=r[i],[m,n]=r[k];if((b>pt[1])!==(n>pt[1])&&pt[0]<(m-a)*(pt[1]-b)/(n-b)+a)c=!c}return c};
+const inside=(ll,g)=>{if(!g)return false;const ps=g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];return ps.some(p=>inRing([ll.lng,ll.lat],p[0]))};
+function nearestFeature(ll,features,maxM){
+  /* distance from the point to polygon edges (local flat approximation, metres) */
+  const k=Math.cos(ll.lat*Math.PI/180),mx=111320*k,my=110540;
+  const segDist=(a,c)=>{
+    const ax=(a[0]-ll.lng)*mx,ay=(a[1]-ll.lat)*my,bx=(c[0]-ll.lng)*mx,by=(c[1]-ll.lat)*my,dx=bx-ax,dy=by-ay;
+    const t=Math.max(0,Math.min(1,dx||dy?-(ax*dx+ay*dy)/(dx*dx+dy*dy):0));
+    return Math.hypot(ax+t*dx,ay+t*dy);
+  };
+  let best=null,bd=maxM;
+  for(const f of features){
+    const g=f.geometry;if(!g)continue;
+    const polys=g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];
+    for(const poly of polys){const ring=poly[0];for(let i=1;i<ring.length;i++){const d=segDist(ring[i-1],ring[i]);if(d<bd){bd=d;best=f}}}
+  }
+  return best;
+}
+async function loadBulletins(points){
+  let bulletins=points.map(()=>null),features=null,firstError=null;
+  const fromFeature=ft=>{const p=ft.properties||{};return{bulletin:p.bulletin||p,areaKey:ft}};
+  try{
+    const d=await j('https://aws.slf.ch/api/bulletin/caaml/en/geojson');
+    features=d.features||[];
+    bulletins=points.map(ll=>{const ft=features.find(x=>inside(ll,x.geometry));return ft?fromFeature(ft):null});
+  }catch(e){firstError=e;console.warn('geojson failed',e)}
+  if(features){
+    /* points just outside the SLF regions (borders, Liechtenstein, ...) use the nearest region within 15 km */
+    return bulletins.map((bl,i)=>{
+      if(bl)return bl;
+      const ft=nearestFeature(points[i],features,15000);
+      return ft?fromFeature(ft):null;
+    });
+  }
+  /* geojson unavailable: old endpoints as a fallback */
+  try{
+    const[bj,wr]=await Promise.all([j('https://aws.slf.ch/api/bulletin/caaml/en/json'),j('https://aws.slf.ch/api/warningregion/')]);
+    return points.map(ll=>{
+      const wf=(wr.features||[]).find(x=>inside(ll,x.geometry));if(!wf)return null;
+      const pr=wf.properties||{},id=pr.id||pr.regionID||pr.regionId||pr.region_id;
+      const bulletin=(bj.bulletins||[]).find(b=>(b.regions||[]).some(r=>r.regionID===id))||null;
+      return bulletin?{bulletin,areaKey:wf}:null;
+    });
+  }catch(e){throw firstError||e}
+}
+function dangerScore(b){
+  const ratings=(b?.dangerRatings||[]).map(r=>DANGER[r.mainValue]?.[0]||0);
+  const problems=(b?.avalancheProblems||[]).map(p=>DANGER[p.dangerRatingValue]?.[0]||0);
+  return Math.max(0,...ratings,...problems);
+}
+function dangerColor(score){
+  return Object.values(DANGER).find(([level])=>level===score)?.[1]||'#7b8790';
+}
+/* ---------- Altitude-aware avalanche danger overlay ---------- */
+/* Same level-by-elevation rules as the elevation diagram: bounded ratings and problem ranges
+   decide the level at each altitude; if only an upper rating has a lower altitude line, the level below it is one lower. */
+const SUB_MARK={plus:'+',neutral:'',minus:'-'};  /* neutral ("=", middle of the level) is shown as the plain number */
+/* Danger level by altitude. A rating or problem with an altitude range applies there. Where nothing states an altitude
+   (e.g. the rating has no altitude and the problems say "above 2200 m"), the area outside is ONE LEVEL LOWER than the announced level. */
+function dangerModel(b){
+  const num=v=>v==null||v===''||!isFinite(Number(v))?null:Number(v);
+  const subOf=o=>o?.customData?.CH?.subdivision||null;
+  const ratings=(b?.dangerRatings||[]).map(r=>({mainValue:r.mainValue,level:(DANGER[r.mainValue]||[0])[0],lo:num(r.elevation?.lowerBound),hi:num(r.elevation?.upperBound),sub:subOf(r)}));
+  const ranges=(b?.avalancheProblems||[]).map(a=>{
+    const rating=ratings.find(r=>r.mainValue===a.dangerRatingValue);
+    return{level:(DANGER[a.dangerRatingValue]||[rating?.level||0])[0],lo:num(a.elevation?.lowerBound),hi:num(a.elevation?.upperBound),sub:subOf(a)||rating?.sub||null};
+  });
+  const problemRatings=ranges.filter(r=>r.level>0);
+  const boundedRatings=ratings.filter(r=>r.level>0&&(r.lo!=null||r.hi!=null));
+  const boundedProblems=problemRatings.some(r=>r.lo!=null||r.hi!=null);
+  const top=Math.max(0,...ratings.map(r=>r.level),...problemRatings.map(r=>r.level));
+  const topSub=([...ratings,...problemRatings].filter(r=>r.level===top).find(r=>r.sub)||{}).sub||null;
+  const lowStarts=[...ratings,...ranges].filter(r=>r.level===1&&r.lo!=null).map(r=>r.lo);
+  const lowStart=lowStarts.length?Math.min(...lowStarts):null;
+  const inR=(r,e)=>e>=(r.lo==null?-Infinity:r.lo)&&e<=(r.hi==null?Infinity:r.hi);
+  return{top,at(e){
+    const covering=[...boundedRatings,...problemRatings].filter(r=>inR(r,e));
+    if(covering.length){
+      const level=Math.max(...covering.map(r=>r.level));
+      return{level,sub:covering.filter(r=>r.level===level).map(r=>r.sub).find(Boolean)||null};
+    }
+    if(!top)return null;
+    if(lowStart!=null&&e<lowStart)return{level:0,sub:null};
+    if(!boundedProblems&&!boundedRatings.length)return{level:top,sub:topSub};
+    return{level:Math.max(1,top-1),sub:null};
+  }};
+}
+function dangerProfile(b){
+  const m=dangerModel(b);
+  return e=>{const i=m.at(e);return i?i.level:null};
+}
+const TERRARIUM_URL='https://s3.amazonaws.com/elevation-tiles-prod/terrarium';
+const terrariumCache=new Map();
+function loadTerrarium(z,x,y){
+  const key=`${z}/${x}/${y}`;
+  if(!terrariumCache.has(key)){
+    if(terrariumCache.size>150)terrariumCache.delete(terrariumCache.keys().next().value);
+    terrariumCache.set(key,new Promise((resolve,reject)=>{
+      const img=new Image();
+      img.crossOrigin='anonymous';
+      img.onload=()=>{
+        const c=document.createElement('canvas');c.width=c.height=256;
+        const cx=c.getContext('2d',{willReadFrequently:true});cx.drawImage(img,0,0);
+        resolve(cx.getImageData(0,0,256,256).data);
+      };
+      img.onerror=()=>{terrariumCache.delete(key);reject(new Error('Terrain elevation tile unavailable.'))};
+      img.src=`${TERRARIUM_URL}/${key}.png`;
+    }));
+  }
+  return terrariumCache.get(key);
+}
+const AvalancheAltitudeLayer=L.GridLayer.extend({
+  initialize(features,options){
+    L.GridLayer.prototype.initialize.call(this,options);
+    this._regions=[];
+    features.forEach(f=>{
+      const g=f.geometry;if(!g)return;
+      const polys=g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];
+      const rings=polys.flatMap(poly=>poly.map(ring=>ring.map(([lng,lat])=>L.latLng(lat,lng))));
+      if(!rings.length)return;
+      const levelAt=dangerProfile(f.properties||{}),table=new Int8Array(521);
+      for(let i=0;i<table.length;i++){const v=levelAt(i*10);table[i]=v==null?-1:v}
+      const flat=Math.max(0,...(f.properties?.dangerRatings||[]).map(r=>DANGER[r.mainValue]?.[0]||0),...(f.properties?.avalancheProblems||[]).map(a=>DANGER[a.dangerRatingValue]?.[0]||0));
+      this._regions.push({rings,bounds:L.latLngBounds(rings.flat()),table,flat});
+    });
+  },
+  createTile(coords,done){
+    const size=this.getTileSize(),canvas=document.createElement('canvas');
+    canvas.width=size.x;canvas.height=size.y;
+    this._draw(canvas,coords,size).then(()=>done(null,canvas),error=>done(error,canvas));
+    return canvas;
+  },
+  async _draw(canvas,coords,size){
+    const tileBounds=this._tileCoordsToBounds(coords),origin=coords.scaleBy(size),z=coords.z;
+    const idCanvas=document.createElement('canvas');idCanvas.width=size.x;idCanvas.height=size.y;
+    const ictx=idCanvas.getContext('2d',{willReadFrequently:true});
+    let any=false;
+    this._regions.forEach((reg,i)=>{
+      if(!reg.bounds.intersects(tileBounds))return;
+      any=true;
+      ictx.fillStyle=`rgb(${(i+1)>>8},${(i+1)&255},0)`;
+      ictx.beginPath();
+      reg.rings.forEach(ring=>{
+        ring.forEach((ll,k)=>{const q=this._map.project(ll,z).subtract(origin);if(k)ictx.lineTo(q.x,q.y);else ictx.moveTo(q.x,q.y)});
+        ictx.closePath();
+      });
+      ictx.fill('evenodd');
+    });
+    if(!any)return;
+    const zt=Math.min(z,12),shift=z-zt,scale=2**shift;
+    let terrain=null;
+    try{terrain=await loadTerrarium(zt,coords.x>>shift,coords.y>>shift)}catch(error){console.warn(error.message)}
+    const ids=ictx.getImageData(0,0,size.x,size.y).data,out=new ImageData(size.x,size.y);
+    const palette=Object.fromEntries([[0,'#808080'],...Object.values(DANGER)].map(([l,c])=>[l,[1,3,5].map(k=>parseInt(c.slice(k,k+2),16))]));
+    palette[0]=[128,128,128];
+    const ox=(coords.x&(scale-1))*256,oy=(coords.y&(scale-1))*256;
+    for(let py=0;py<size.y;py++){
+      for(let px=0;px<size.x;px++){
+        const k=(py*size.x+px)*4;
+        if(ids[k+3]<250)continue;
+        const reg=this._regions[((ids[k]<<8)|ids[k+1])-1];
+        if(!reg)continue;
+        let level;
+        if(terrain){
+          const t=((Math.floor((oy+py)/scale))*256+Math.floor((ox+px)/scale))*4;
+          const elev=terrain[t]*256+terrain[t+1]+terrain[t+2]/256-32768;
+          level=reg.table[Math.max(0,Math.min(520,Math.round(elev/10)))];
+        }else level=reg.flat;
+        if(level<0)continue;
+        const c=palette[level]||palette[0];
+        out.data[k]=c[0];out.data[k+1]=c[1];out.data[k+2]=c[2];out.data[k+3]=level===0?90:135;
+      }
+    }
+    canvas.getContext('2d').putImageData(out,0,0);
+  }
+});
+/* ---------- Ski resorts: LiftRadar status + OpenStreetMap pistes and lifts ---------- */
+const LIFTRADAR_URL='https://liftradar.eu';
+const SKI_COLORS={open:'#2fbf4a',closed:'#e53935',preparation:'#ff9f1c',no_report:'#8a97a0',unknown:'#8a97a0'};
+const SKI_MIN_ZOOM=11,SKI_ICON_ZOOM=13;
+const SKI_ICON={open:'✓',closed:'✕',preparation:'!',unknown:'?'};
+const SKI_DIFF={novice:'#1e6fe6',easy:'#1e6fe6',intermediate:'#e53935',advanced:'#111111',expert:'#111111',freeride:'#111111'};
+const skiDiffColor=d=>SKI_DIFF[d]||'#7b8794';
+const SKI_TEXT={open:'open',closed:'closed',preparation:'in preparation',no_report:'no report',unknown:'status not supplied'};
+const skiLayer=L.layerGroup(),skiMarkers=L.layerGroup(),skiLines=L.layerGroup();
+skiLayer.addLayer(skiMarkers);skiLayer.addLayer(skiLines);
+const skiHint=L.control({position:'bottomleft'});
+skiHint.onAdd=()=>{const d=L.DomUtil.create('div','ski-hint');d.id='skiHint';return d};
+function skiNote(text){
+  if(!text){skiHint.remove();return}
+  if(!skiHint._map)skiHint.addTo(map);
+  document.getElementById('skiHint').textContent=text;
+}
+overlayLayers.skiStatus=skiLayer;overlayControlIds.skiStatus='skiStatusToggle';
+let skiActive=false,skiSeq=0,skiIndexPromise=null,skiOsm=null,skiTimer=null;
+const skiDetails=new Map();
+function loadSkiIndex(){
+  if(!skiIndexPromise)skiIndexPromise=(async()=>{
+    const r=await fetchRetry(`${LIFTRADAR_URL}/json/index.json`);
+    if(!r.ok)throw new Error(`LiftRadar returned ${r.status}`);
+    return(await r.json()).resorts||[];
+  })().catch(e=>{skiIndexPromise=null;throw e});
+  return skiIndexPromise;
+}
+/* Per-lift/piste file: experimental, only some resorts supply it. Anything unusable counts as "not supplied". */
+function loadSkiDetails(r){
+  const key=`${r.country}/${r.id}`;
+  if(!skiDetails.has(key))skiDetails.set(key,(async()=>{
+    try{
+      const resp=await fetch(`${LIFTRADAR_URL}/json/${key}.details.json`);
+      if(!resp.ok||!(resp.headers.get('content-type')||'').includes('json'))return null;
+      return await resp.json();
+    }catch{return null}
+  })());
+  return skiDetails.get(key);
+}
+const OVERPASS_SERVERS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+let overpassPreferred=0;
+const SKI_LIFT_RE='^(cable_car|gondola|mixed_lift|chair_lift|drag_lift|t-bar|j-bar|platter|rope_tow|magic_carpet|funicular)$';
+const SKI_CHECK_MS=7*86400000,SKI_FULL_MS=180*86400000;
+/* Overpass: tries the servers in turn; overloaded ones answer with errors or an HTML/XML page instead of JSON. */
+async function overpass(q){
+  const failures=[];
+  for(let k=0;k<OVERPASS_SERVERS.length;k++){
+    const idx=(overpassPreferred+k)%OVERPASS_SERVERS.length,url=OVERPASS_SERVERS[idx],host=new URL(url).host;
+    const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),25000);
+    try{
+      const r=await fetch(url,{method:'POST',body:new URLSearchParams({data:q}),signal:ctl.signal});
+      if(!r.ok)throw new Error(`HTTP ${r.status}`);
+      const text=await r.text();
+      let data;
+      try{data=JSON.parse(text)}catch{throw new Error('server busy (no data returned)')}
+      if(!(data.elements||[]).length&&/timed out|out of memory|too many/i.test(data.remark||''))throw new Error('server busy');
+      overpassPreferred=idx;
+      return data;
+    }catch(e){
+      failures.push(`${host}: ${e.name==='AbortError'?'timed out':e.message}`);
+    }finally{clearTimeout(timer)}
+  }
+  throw new Error(`no OpenStreetMap server answered (${failures.join('; ')})`);
+}
+const skiBoxText=b=>`${b.getSouth().toFixed(5)},${b.getWest().toFixed(5)},${b.getNorth().toFixed(5)},${b.getEast().toFixed(5)}`;
+async function loadSkiOsm(b){
+  const box=skiBoxText(b);
+  return(await overpass(`[out:json][timeout:25];(way["piste:type"="downhill"](${box});way["aerialway"~"${SKI_LIFT_RE}"](${box}););out tags geom;`)).elements||[];
+}
+/* Compact record: only what is drawn and matched, coordinates as a flat [lat,lon,lat,lon,...] list. */
+function skiCompact(el){
+  const t=el.tags||{};
+  return{id:`${el.type[0]}${el.id}`,k:t.aerialway?'l':'p',n:t.name||'',r:t.ref||'',pn:t['piste:name']||'',d:t['piste:difficulty']||'',g:(el.geometry||[]).flatMap(g=>[+g.lat.toFixed(5),+g.lon.toFixed(5)])};
+}
+/* Permanent local copy (IndexedDB): each ski area is downloaded once and then only checked for changes. */
+let skiDbPromise=null;
+function skiDb(){
+  if(!skiDbPromise)skiDbPromise=new Promise(resolve=>{
+    try{
+      const req=indexedDB.open('awinop-ski',1);
+      req.onupgradeneeded=()=>req.result.createObjectStore('areas',{keyPath:'key'});
+      req.onsuccess=()=>resolve(req.result);
+      req.onerror=()=>resolve(null);
+    }catch{resolve(null)}
+  });
+  return skiDbPromise;
+}
+async function skiDbGet(key){
+  const db=await skiDb();if(!db)return null;
+  return new Promise(res=>{try{const rq=db.transaction('areas').objectStore('areas').get(key);rq.onsuccess=()=>res(rq.result||null);rq.onerror=()=>res(null)}catch{res(null)}});
+}
+async function skiDbPut(rec){
+  const db=await skiDb();if(!db)return;
+  return new Promise(res=>{try{const tx=db.transaction('areas','readwrite');tx.objectStore('areas').put(rec);tx.oncomplete=()=>res();tx.onerror=()=>res()}catch{res()}});
+}
+const skiOsmCache=new Map(),skiChecked=new Set();
+function skiBox(r){
+  const lat=r.location.lat,lon=r.location.lon,dLat=8/110.54,dLon=8/(111.32*Math.cos(lat*Math.PI/180));
+  return L.latLngBounds([lat-dLat,lon-dLon],[lat+dLat,lon+dLon]);
+}
+async function skiDownloadArea(r){
+  const raw=await loadSkiOsm(skiBox(r)),now=Date.now();
+  const rec={key:`${r.country}/${r.id}`,fetchedAt:now,checkedAt:now,elements:raw.map(skiCompact)};
+  await skiDbPut(rec);
+  return rec;
+}
+let skiCheckChain=Promise.resolve();
+/* Update check: at most once a week per area, and only a tiny "count of changed objects" query; a full re-download only if something changed. */
+function skiScheduleCheck(r,rec){
+  const key=rec.key;
+  if(skiChecked.has(key)||Date.now()-(rec.checkedAt||rec.fetchedAt)<SKI_CHECK_MS)return;
+  skiChecked.add(key);
+  skiCheckChain=skiCheckChain.then(async()=>{
+    try{
+      let fresh=rec;
+      if(Date.now()-rec.fetchedAt>SKI_FULL_MS)fresh=await skiDownloadArea(r);
+      else{
+        const iso=new Date(rec.fetchedAt).toISOString().replace(/\.\d+Z$/,'Z'),box=skiBoxText(skiBox(r));
+        const data=await overpass(`[out:json][timeout:25];(way["piste:type"="downhill"](${box})(newer:"${iso}");way["aerialway"~"${SKI_LIFT_RE}"](${box})(newer:"${iso}"););out count;`);
+        if(Number(data.elements?.[0]?.tags?.total||0)>0)fresh=await skiDownloadArea(r);
+        else{fresh={...rec,checkedAt:Date.now()};await skiDbPut(fresh)}
+      }
+      skiOsmCache.set(key,{elements:fresh.elements});
+    }catch(e){console.warn('Piste update check failed',e)}
+    await sleep(800);
+  });
+}
+async function loadSkiArea(r){
+  const key=`${r.country}/${r.id}`,c=skiOsmCache.get(key);
+  if(c?.elements)return c.elements;
+  if(c?.failedAt&&Date.now()-c.failedAt<60000)throw c.error;
+  try{
+    let rec=await skiDbGet(key);
+    if(rec){skiOsmCache.set(key,{elements:rec.elements});skiScheduleCheck(r,rec);return rec.elements}
+    rec=await skiDownloadArea(r);
+    skiOsmCache.set(key,{elements:rec.elements});
+    return rec.elements;
+  }catch(e){skiOsmCache.set(key,{failedAt:Date.now(),error:e});throw e}
+}
+/* One-time download of every Swiss resort area, one after the other. */
+async function skiPreload(){
+  const out=$('skiPreloadStatus'),btn=$('skiPreload');
+  btn.disabled=true;
+  try{
+    const resorts=(await loadSkiIndex()).filter(r=>r.country==='ch'&&r.location);
+    let done=0,failed=0,fetched=0;
+    for(const r of resorts){
+      out.textContent=`Swiss piste data: ${done}/${resorts.length} areas stored…`;
+      const had=await skiDbGet(`${r.country}/${r.id}`);
+      try{await loadSkiArea(r);if(!had){fetched++;await sleep(500)}}catch(e){failed++;if(failed>=5){out.textContent=`Stopped after 5 failures (${e.message.slice(0,120)}). Click again to continue.`;btn.disabled=false;return}}
+      done++;
+    }
+    out.textContent=`Swiss piste data stored locally: ${done-failed}/${resorts.length} areas${fetched?` (${fetched} newly downloaded)`:''}. They are only re-checked weekly.`;
+  }catch(e){out.textContent=`Could not start: ${e.message}`}
+  btn.disabled=false;
+}
+const skiNorm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+function skiKeys(name,ref){
+  const n=skiNorm(name),r=skiNorm(ref),k=new Set();
+  if(n){k.add(n);k.add(n.replace(/^\d+[a-z]?\s+/,''))}
+  if(n&&r)k.add(`${r} ${n}`);
+  /* LiftRadar names look like "2 • Mittlere Piste" or "A • Weisshorn 1. Sektion": also use the part after the bullet. */
+  const parts=String(name||'').split('•');
+  if(parts.length>1){
+    const tail=skiNorm(parts.slice(1).join(' ')),head=skiNorm(parts[0]);
+    if(tail){k.add(tail);if(head)k.add(`${head} ${tail}`)}
+  }
+  return[...k].filter(x=>x.length>2);
+}
+function skiStatusMap(items){
+  const m=new Map();
+  (items||[]).forEach(it=>{
+    const st=['open','closed','preparation'].includes(it.status)?it.status:null;
+    skiKeys(it.name,it.ref).forEach(key=>{if(!m.has(key))m.set(key,st);else if(m.get(key)!==st)m.set(key,null)});
+  });
+  return m;
+}
+/* Returns a status only when the name matches exactly one supplied entry unambiguously; otherwise null (not supplied). */
+function skiLookup(m,tags){
+  const found=new Set();
+  [[tags.name,tags.ref],[tags['piste:name'],tags.ref],[tags.name,null]].forEach(([n,r])=>skiKeys(n,r).forEach(key=>{if(m.has(key))found.add(m.get(key))}));
+  return found.size===1?[...found][0]:null;
+}
+function skiResortPopup(r){
+  const l=r.lifts||{},s=r.slopes||{};
+  let when='';
+  if(r.checked_at){const d=new Date(r.checked_at);if(!isNaN(d))when=`<br><small>Updated ${esc(d.toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'}))}</small>`}
+  return`<b>${esc(r.name)}</b><br>${esc(SKI_TEXT[r.status]||r.status||'')}${r.region?` · ${esc(r.region)}`:''}<br>Lifts: ${l.open??'?'}/${l.total??'?'} open<br>Slopes: ${s.open??'?'}/${s.total??'?'} open${s.open_km!=null?` (${s.open_km}/${s.total_km??'?'} km)`:''}${r.snow?.mountain_cm!=null?`<br>Snow: ${r.snow.mountain_cm} cm mountain${r.snow.valley_cm!=null?` / ${r.snow.valley_cm} cm valley`:''}`:''}${when}`;
+}
+function skiLegend(){
+  const dot=(c,t)=>`<span class="overlay-legend-key"><i style="background:${c}"></i>${t}</span>`;
+  const icon=(k,t)=>`<span class="overlay-legend-key"><span class="ski-st" style="background:${SKI_COLORS[k]}">${SKI_ICON[k]}</span>${t}</span>`;
+  return`<div class="overlay-legend-row"><b>Ski resort (dot)</b>${dot(SKI_COLORS.open,'Open')}${dot(SKI_COLORS.closed,'Closed')}${dot(SKI_COLORS.no_report,'No report')}</div><div class="overlay-legend-row"><b>Pistes</b>${dot(SKI_DIFF.easy,'Easy')}${dot(SKI_DIFF.intermediate,'Intermediate')}${dot(SKI_DIFF.advanced,'Difficult')}${dot('#7b8794','Unknown')}<span class="overlay-legend-key">Lifts: dashed</span></div><div class="overlay-legend-row"><b>Status icon (zoomed in)</b>${icon('open','Open')}${icon('closed','Closed')}${icon('preparation','Preparing')}${icon('unknown','Not supplied')}</div><div class="hint">Resort status for all resorts; piste and lift status only where the resort supplies it. Piste data is stored in your browser after the first download. Data: <a href="https://liftradar.eu" target="_blank" rel="noopener noreferrer">LiftRadar</a> (CC BY 4.0), © OpenStreetMap contributors (ODbL).</div>`;
+}
+async function refreshSki(){
+  if(!skiActive)return;
+  const my=++skiSeq,z=map.getZoom();
+  let resorts;
+  try{resorts=await loadSkiIndex()}catch(e){setOverlayStatus(`Ski resort status unavailable: ${e.message}`);return}
+  if(my!==skiSeq||!skiActive)return;
+  const view=map.getBounds().pad(.15);
+  const inView=resorts.filter(r=>r.location&&view.contains([r.location.lat,r.location.lon]));
+  skiMarkers.clearLayers();
+  inView.forEach(r=>L.circleMarker([r.location.lat,r.location.lon],{radius:z>=SKI_MIN_ZOOM?6:7,color:'#101820',weight:1.5,fillColor:SKI_COLORS[r.status]||SKI_COLORS.unknown,fillOpacity:.95,bubblingMouseEvents:false})
+    .bindTooltip(`${skiResortPopup(r)}<br><small>Click: weather locations and webcams here</small>`,{direction:'top'})
+    .on('click',()=>{const ll=L.latLng(r.location.lat,r.location.lon);routeLayer.clearLayers();analyse(ll,null,{name:r.name,ll})})
+    .addTo(skiMarkers));
+  if(z<SKI_MIN_ZOOM){
+    skiLines.clearLayers();
+    skiNote('Zoom in to see pistes and lifts');
+    setOverlayStatus(`Ski resorts · ${inView.length} in view · zoom in to see pistes and lifts`);
+    return;
+  }
+  /* resorts whose area is on screen, nearest to the centre first (at most 10) */
+  const center=map.getCenter(),screen=map.getBounds().pad(.1);
+  const targets=resorts.filter(r=>r.location&&(screen.contains([r.location.lat,r.location.lon])||screen.intersects(skiBox(r))))
+    .sort((a,c)=>center.distanceTo([a.location.lat,a.location.lon])-center.distanceTo([c.location.lat,c.location.lon])).slice(0,10);
+  if(!targets.length){
+    skiLines.clearLayers();
+    skiNote('No ski resort listed in this view');
+    setOverlayStatus(`Ski resorts · ${inView.length} in view · none with pistes to draw here`);
+    return;
+  }
+  skiNote('Loading pistes and lifts…');
+  const details=await Promise.all(targets.map(loadSkiDetails));
+  if(my!==skiSeq||!skiActive)return;
+  const ctx=targets.map((r,i)=>({r,pistes:skiStatusMap(details[i]?.slopes),lifts:skiStatusMap(details[i]?.lifts)}));
+  const drawn=new Set();let withStatus=0;
+  const draw=()=>{
+    skiLines.clearLayers();drawn.clear();withStatus=0;
+    const showIcons=map.getZoom()>=SKI_ICON_ZOOM,drawBounds=map.getBounds().pad(.2),iconKeys=new Set();
+    targets.forEach(t=>{
+      const elements=skiOsmCache.get(`${t.country}/${t.id}`)?.elements;
+      if(!elements)return;
+      elements.forEach(el=>{
+        if(drawn.has(el.id)||!el.g||el.g.length<4)return;
+        const pts=[];for(let i=0;i<el.g.length;i+=2)pts.push([el.g[i],el.g[i+1]]);
+        const mid=pts[Math.floor(pts.length/2)];
+        if(!drawBounds.contains(mid))return;
+        drawn.add(el.id);
+        const isLift=el.k==='l';
+        let owner=null,best=15000;
+        ctx.forEach(c=>{const d=L.latLng(mid).distanceTo([c.r.location.lat,c.r.location.lon]);if(d<best){best=d;owner=c}});
+        const status=owner?skiLookup(isLift?owner.lifts:owner.pistes,{name:el.n,ref:el.r,'piste:name':el.pn}):null;
+        if(status)withStatus++;
+        const name=el.n||el.pn||el.r,label=name||(isLift?'Lift':'Piste');
+        const diffText={novice:'easy',easy:'easy',intermediate:'intermediate',advanced:'difficult',expert:'difficult',freeride:'difficult'}[el.d];
+        L.polyline(pts,{color:isLift?'#2b3a42':skiDiffColor(el.d),weight:isLift?2.5:4,opacity:.92,dashArray:isLift?'6 5':null,bubblingMouseEvents:false})
+          .bindTooltip(`${esc(label)}${diffText?` · ${diffText}`:''} · ${status?SKI_TEXT[status]:SKI_TEXT.unknown}${owner?` · ${esc(owner.r.name)}: ${esc(SKI_TEXT[owner.r.status]||owner.r.status||'')}`:''}`,{sticky:true})
+          .addTo(skiLines);
+        if(showIcons&&name){
+          const key=`${owner?owner.r.id:''}|${isLift?'l':'p'}|${skiNorm(name)}`;
+          if(!iconKeys.has(key)){
+            iconKeys.add(key);
+            const st=status||'unknown';
+            L.marker(mid,{icon:L.divIcon({className:'ski-st-wrap',html:`<span class="ski-st" style="background:${SKI_COLORS[st]}">${SKI_ICON[st]}</span>`,iconSize:[14,14],iconAnchor:[7,7]}),interactive:false,keyboard:false}).addTo(skiLines);
+          }
+        }
+      });
+    });
+  };
+  /* load the resorts' areas two at a time and draw after each one */
+  let next=0,done=0,failed=0,lastError=null;
+  const report=()=>setOverlayStatus(`Ski resorts · ${inView.length} in view · ${drawn.size} pistes and lifts, ${withStatus} with their own status`);
+  const worker=async()=>{
+    while(next<targets.length){
+      const r=targets[next++];
+      try{await loadSkiArea(r)}catch(e){failed++;lastError=e}
+      done++;
+      if(my!==skiSeq||!skiActive)return;
+      draw();report();
+      skiNote(done<targets.length?`Loading pistes and lifts… ${done}/${targets.length}`:null);
+    }
+  };
+  await Promise.all([worker(),worker()]);
+  if(my!==skiSeq||!skiActive)return;
+  draw();report();
+  if(failed)skiNote(`Pistes and lifts: ${failed} of ${targets.length} areas could not be loaded (${lastError.message.slice(0,160)}). Retrying on next move.`);
+  else skiNote(drawn.size?null:'No pistes or lifts found in this view');
+}
+$('skiPreload').onclick=skiPreload;
+map.on('moveend',()=>{if(!skiActive)return;clearTimeout(skiTimer);skiTimer=setTimeout(refreshSki,700)});
+function setOverlayStatus(message){
+  $('overlayStatus').textContent=message;
+}
+async function setMapOverlay(id,enabled){
+  const token=overlayTokens[id]=(overlayTokens[id]||0)+1;
+  const layer=overlayLayers[id];
+  if(id==='skiStatus'&&!enabled){skiActive=false;skiSeq++}
+  if(!enabled){
+    if(map.hasLayer(layer))map.removeLayer(layer);
+    setOverlayLegend(id,'');
+    if(id==='snowDepth'||id==='newSnow24'||id==='newSnow72'){
+      layer.clearLayers();
+      if(snowImageUrls[id])URL.revokeObjectURL(snowImageUrls[id]);
+      delete snowImageUrls[id];
+    }else if(id==='radar'||id==='avalanche')layer.clearLayers();
+    else if(id==='skiStatus'){skiMarkers.clearLayers();skiLines.clearLayers();skiOsm=null;skiNote(null)}
+    setOverlayStatus('');
+    return;
+  }
+  if(id==='skiStatus'){
+    skiActive=true;map.addLayer(layer);setOverlayLegend(id,skiLegend());
+    await refreshSki();
+    return;
+  }
+  if(id==='slope'){
+    map.addLayer(layer);
+    setOverlayLegend(id,'<div class="overlay-legend-row"><b>Steep slope angle</b><span class="overlay-legend-key"><i style="background:#e8a34a"></i>Greater than 30°</span></div>');
+    return;
+  }
+  if(id==='skiRoutes'||id==='snowshoeRoutes'){
+    const title=id==='skiRoutes'?'Ski touring routes':'Snowshoe routes';
+    map.addLayer(layer);
+    setOverlayLegend(id,`<div class="overlay-legend-row"><b>${title}</b><span>Official Swisstopo routes, produced with SAC</span></div>`);
+    setOverlayStatus(`${title} · Swisstopo · click a route to analyse it`);
+    return;
+  }
+  const labels={snowDepth:'WhiteRisk snow depth',newSnow24:'WhiteRisk 24-hour new snow',newSnow72:'WhiteRisk 72-hour new snow',radar:'MeteoSwiss precipitation radar',avalanche:'SLF avalanche danger'};
+  setOverlayStatus(`Loading ${labels[id]}…`);
+  try{
+    if(id==='snowDepth'||id==='newSnow24'||id==='newSnow72'){
+      const result=await loadSnowImage(id);
+      if(overlayTokens[id]!==token||!$(overlayControlIds[id]).checked){
+        URL.revokeObjectURL(result.imageUrl);
+        return;
+      }
+      layer.clearLayers();
+      if(snowImageUrls[id])URL.revokeObjectURL(snowImageUrls[id]);
+      snowImageUrls[id]=result.imageUrl;
+      layer.addLayer(result.layer);
+      map.addLayer(layer);
+      if(id==='snowDepth'){
+        snowDepthSampler=result.sampleAt;
+        if(STATE?.bulletin)$('elevation').innerHTML=mountainDiagram(STATE.bulletin,STATE.pts,STATE.day,STATE.terrainProfile,STATE.terrainProfileError);
+      }
+      const legendTitle=id==='snowDepth'?'Snow depth · cm':`New snow · ${id==='newSnow72'?72:24} h · cm`;
+      setOverlayLegend(id,snowLegendHtml(legendTitle,result.colorscale));
+      const validAt=result.validAt?new Date(result.validAt).toLocaleString('en-GB',{timeZone:'Europe/Zurich',dateStyle:'medium',timeStyle:'short'}):'latest available';
+      setOverlayStatus(`${labels[id]} · updated ${validAt} · cm`);
+    }else if(id==='radar'){
+      const result=await loadLatestRadar();
+      if(overlayTokens[id]!==token||!$('radarToggle').checked)return;
+      layer.clearLayers();
+      L.geoJSON(result.geojson,{style:feature=>({
+        color:feature.properties.color,fillColor:feature.properties.color,weight:0,fillOpacity:.55
+      })}).addTo(layer);
+      map.addLayer(layer);
+      setOverlayLegend(id,'<div class="overlay-legend-row"><b>Precipitation intensity</b><a href="https://www.meteoswiss.admin.ch/services-and-publications/applications/precipitation.html" target="_blank" rel="noopener noreferrer">MeteoSwiss radar legend and details</a></div>');
+      setOverlayStatus(`${labels[id]} · ${new Date(result.timestamp*1000).toLocaleString('en-GB',{timeZone:'Europe/Zurich',dateStyle:'medium',timeStyle:'short'})}`);
+    }else if(id==='avalanche'){
+      const data=await j('https://aws.slf.ch/api/bulletin/caaml/en/geojson');
+      if(overlayTokens[id]!==token||!$('avalancheToggle').checked)return;
+      if(!Array.isArray(data.features))throw new Error('SLF returned no avalanche regions.');
+      layer.clearLayers();
+      layer.addLayer(new AvalancheAltitudeLayer(data.features,{tileSize:256,zIndex:300}));
+      L.geoJSON(data,{interactive:false,style:feature=>{
+        const score=dangerScore(feature.properties||{});
+        return{color:dangerColor(score),weight:1.5,fillColor:'#000',fillOpacity:0};
+      }}).addTo(layer);
+      map.addLayer(layer);
+      setOverlayLegend(id,`<div class="overlay-legend-row"><b>Avalanche danger level by altitude</b>${Object.entries(DANGER).map(([name,value])=>`<span class="overlay-legend-key"><i style="background:${value[1]}"></i>${value[0]} · ${esc(name.replace('_',' '))}</span>`).join('')}</div>`);
+      setOverlayStatus(`${labels[id]} · ${data.features.length} SLF regions`);
+    }
+  }catch(error){
+    if(overlayTokens[id]===token){
+      map.removeLayer(layer);
+      setOverlayLegend(id,'');
+      setOverlayStatus(`${labels[id]} unavailable: ${error.message}`);
+      console.warn(`Could not load ${labels[id]}`,error);
+    }
+  }
+}
+function highestBulletin(points,bulletins){
+  let index=bulletins[1]?.bulletin?1:bulletins.findIndex(r=>r?.bulletin);
+  if(index<0)return{bulletin:null,point:null};
+  const compareAreas=new Set(bulletins.filter(r=>r?.bulletin).map(r=>r.areaKey)).size>1;
+  if(compareAreas){
+    let highest=dangerScore(bulletins[index].bulletin);
+    bulletins.forEach((result,i)=>{
+      const score=dangerScore(result?.bulletin);
+      if(result?.bulletin&&score>highest){index=i;highest=score}
+    });
+  }
+  return{bulletin:bulletins[index].bulletin,point:points[index],areaKey:bulletins[index].areaKey,compareAreas};
+}
+function clean(h){
+  if(!h)return'';const d=new DOMParser().parseFromString(h,'text/html');
+  const ok=new Set(['P','H2','H3','BR','UL','OL','LI','B','STRONG','EM','I']);
+  const walk=n=>[...n.childNodes].forEach(c=>{if(c.nodeType===1){walk(c);if(ok.has(c.tagName))[...c.attributes].forEach(a=>c.removeAttribute(a.name));else c.replaceWith(...c.childNodes)}});
+  walk(d.body);return d.body.innerHTML;
+}
+const elev=e=>!e?'all elevations':e.lowerBound&&e.upperBound?`${e.lowerBound}–${e.upperBound} m`:e.lowerBound?(isNaN(e.lowerBound)?'above '+e.lowerBound:'above '+e.lowerBound+' m'):e.upperBound?(isNaN(e.upperBound)?'below '+e.upperBound:'below '+e.upperBound+' m'):'all elevations';
+const section=(title,o)=>{if(!o)return'';const hs=Array.isArray(o)?o:[o];const body=hs.map(x=>(x.highlights?`<p><b>${esc(x.highlights)}</b></p>`:'')+clean(x.comment)).join('');return body?`<h4>${title}</h4>${body}`:''};
+function problemSymbol(type){
+  if(type==='no_distinct_avalanche_problem')return'';
+  const ln='fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"';
+  const slope='<path d="M2 22 22 12v10z"/>';
+  const symbol={
+    /* new snow: flakes falling onto a snow-covered slope */
+    new_snow:`${slope}<path ${ln} d="M7 2.5v8M3.5 4.5l7 4M10.5 4.5l-7 4M17 3v5M14.8 4.2l4.4 2.6M19.2 4.2l-4.4 2.6"/>`,
+    /* wind slab: wind lines curling over a slope */
+    wind_slab:`${slope}<path ${ln} d="M2 5h10.5a2.5 2.5 0 1 0-2.5-2.5M2 9h14a2.5 2.5 0 1 1-2.5 2.5M2 13h7"/>`,
+    /* persistent weak layers: slab on a dotted weak layer with older layers below */
+    persistent_weak_layers:`<path d="M2 3h20v6H2z"/><circle cx="4.5" cy="13" r="1.15"/><circle cx="8.5" cy="13" r="1.15"/><circle cx="12.5" cy="13" r="1.15"/><circle cx="16.5" cy="13" r="1.15"/><circle cx="20.5" cy="13" r="1.15"/><path ${ln} d="M2 17h20M2 21h20"/>`,
+    /* wet snow: water drops on a slope */
+    wet_snow:`${slope}<path d="M8 2.5c-2.2 3.2-3.5 4.8-3.5 6.5a3.5 3.5 0 0 0 7 0c0-1.7-1.3-3.3-3.5-6.5zM17 5.5c-1.4 2-2.1 3-2.1 4a2.1 2.1 0 0 0 4.2 0c0-1-.7-2-2.1-4z"/>`,
+    /* gliding snow: snow slab sliding down the ground with an arrow */
+    gliding_snow:`<path d="M3 3.5l15.5 7.7-1.5 3L1.5 6.5z"/><path ${ln} d="M2 10l20 10M10 17.5l6.5 3.2M16.5 20.7l-3.8-.1M16.5 20.7l-1.4-3.5"/>`,
+    cornices:'<path d="M2 22V13l6-4 6 2 4-1.5c3 0 4.5 2.5 3 4.5-1.2 1.6-3.4 1.5-5 1.5V22z"/>',
+    favourable_situation:'<path d="M12 2l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 16.8 6.1 20l1.2-6.5L2.5 8.9 9.1 8z"/>'
+  }[type]||'<circle cx="12" cy="12" r="8"/>';
+  return`<svg viewBox="0 0 24 24" fill="currentColor" stroke="none">${symbol}</svg>`;
+}
+function aspectCompass(aspects){
+  const directions=['N','NE','E','SE','S','SW','W','NW'];
+  const angles={N:-90,NE:-45,E:0,SE:45,S:90,SW:135,W:180,NW:-135};
+  const active=new Set((aspects||[]).map(d=>String(d).toUpperCase()));
+  const sectors=directions.map(d=>{
+    const angle=angles[d]*Math.PI/180,edge=Math.PI/8,outer=26,shoulder=21,cx=32,cy=32;
+    const point=(r,a)=>`${(cx+Math.cos(a)*r).toFixed(1)} ${(cy+Math.sin(a)*r).toFixed(1)}`;
+    const label=point(16,angle).split(' ');
+    return`<path d="M ${cx} ${cy} L ${point(shoulder,angle-edge)} L ${point(outer,angle)} L ${point(shoulder,angle+edge)} Z" fill="${active.has(d)?'#268fb8':'#243239'}" stroke="#82959d" stroke-width=".8"/><text x="${label[0]}" y="${(+label[1]+2.5).toFixed(1)}" text-anchor="middle" font-size="${d.length===1?6.5:5.5}" font-weight="700" fill="${active.has(d)?'#fff':'#cbd7dc'}">${d}</text>`;
+  }).join('');
+  return`<svg class="quick-compass" viewBox="0 0 64 64" role="img" aria-label="Affected aspects">${sectors}<circle cx="32" cy="32" r="2" fill="#e7edf0"/></svg>`;
+}
+function avalancheQuickInfo(b){
+  const problems=b.avalancheProblems||[],ratings=b.dangerRatings||[];
+  const rows=problems.length?problems.map(a=>({problem:a,rating:ratings.find(r=>r.mainValue===a.dangerRatingValue)||ratings[0]||{}})):ratings.map(r=>({rating:r}));
+  if(!rows.length)return'<div class="hint">No quick danger rating available.</div>';
+  const groups=[];
+  rows.forEach(r=>{
+    const p=r.problem,key=p?JSON.stringify([p.dangerRatingValue||'',p.elevation?.lowerBound??'',p.elevation?.upperBound??'',p.validTimePeriod||'all_day']):null;
+    const g=key&&groups.find(x=>x.key===key);
+    if(g)g.items.push(r);else groups.push({key,items:[r]});
+  });
+  return`<div class="quick-list">${groups.map(({items})=>{
+    const{problem,rating}=items[0];
+    const levelName=problem?.dangerRatingValue||rating.mainValue||'low',[level,color]=DANGER[levelName]||[0,'#60727a'];
+    const info=[elev(problem?.elevation||rating.elevation),problem?.validTimePeriod&&problem.validTimePeriod!=='all_day'?problem.validTimePeriod.replace('_',' '):'all day'].join(' · ');
+    const sub=problem?.customData?.CH?.subdivision||(rating.mainValue===levelName?rating.customData?.CH?.subdivision:null)||null;
+    const badge=`<span class="badge" style="background:${color};color:#000">${level?level+(SUB_MARK[sub]||''):'–'}</span>`;
+    if(items.length>1)return`<div class="quick-row quick-merged">${badge}<div class="quick-details">${items.map(({problem:pr})=>{
+      const asp=pr.aspects||[];
+      return`<div class="quick-sub">${asp.length?aspectCompass(asp):'<span></span>'}<div class="quick-title">${problemSymbol(pr.problemType)}${esc(PROB[pr.problemType]||pr.problemType||'Avalanche problem')}</div></div>`;
+    }).join('')}<div class="quick-meta">${esc(info)}</div></div></div>`;
+    const aspects=problem?.aspects||[],problemName=problem&&(PROB[problem.problemType]||problem.problemType||'Avalanche problem');
+    return`<div class="quick-row">${badge}${aspects.length?aspectCompass(aspects):'<span></span>'}<div class="quick-details"><div class="quick-title">${problem?problemSymbol(problem.problemType):''}${esc(problemName||levelName.replace('_',' '))}</div><div class="quick-meta">${esc(info)}</div></div></div>`;
+  }).join('')}</div>`;
+}
+function weatherSymbol(cloudCover,precipitation,snowfall,x,y,size,opts={}){
+  const cloud='<path d="M8 20h15a5 5 0 0 0 0-10 7 7 0 0 0-13-1 5 5 0 0 0-2 11Z" fill="#cbd7dc" stroke="#718792" stroke-width="1"/>';
+  const sun='<circle cx="13" cy="10" r="5" fill="#f5c451" stroke="#e0a82d" stroke-width="1"/><path d="M13 1v3M13 16v3M4 10h3M19 10h3M6.5 3.5l2 2M17.5 14.5l2 2M19.5 3.5l-2 2M8.5 14.5l-2 2" stroke="#f5c451" stroke-width="1.5" stroke-linecap="round"/>';
+  let icon,label;
+  if(opts.detailed&&!(snowfall>0.1)&&!(precipitation>0.1)){
+    /* five clearly different steps: clear, mostly clear, partly cloudy, mostly cloudy, overcast; moon instead of sun at night */
+    const night=!!opts.night;
+    const cloudPath='M8 20h15a5 5 0 0 0 0-10 7 7 0 0 0-13-1 5 5 0 0 0-2 11Z';
+    const cloudG=(tx,ty,sc,fill)=>`<g transform="translate(${tx} ${ty}) scale(${sc})"><path d="${cloudPath}" fill="${fill}" stroke="#718792" stroke-width="${(1/sc).toFixed(2)}"/></g>`;
+    const sunG=(cx,cy,r,rays=true)=>{
+      let d='';
+      if(rays)for(let k=0;k<8;k++){const a=k*Math.PI/4,r1=r+1.8,r2=r+4;d+=`M${(cx+r1*Math.cos(a)).toFixed(1)} ${(cy+r1*Math.sin(a)).toFixed(1)}L${(cx+r2*Math.cos(a)).toFixed(1)} ${(cy+r2*Math.sin(a)).toFixed(1)}`}
+      return`<circle cx="${cx}" cy="${cy}" r="${r}" fill="#f5c451" stroke="#e0a82d"/>${d?`<path d="${d}" stroke="#f5c451" stroke-width="1.5" stroke-linecap="round"/>`:''}`;
+    };
+    const moonG=(cx,cy,r)=>{const k=r/10;return`<path transform="translate(${cx} ${cy}) scale(${k.toFixed(2)})" d="M-0.9 -10A10 10 0 1 0 9.5 3.3A8.4 8.4 0 0 1 -0.9 -10Z" fill="#e8eef2" stroke="#9fb0bc" stroke-width="${(1/k).toFixed(2)}"/>`};
+    const body=(cx,cy,r,rays)=>night?moonG(cx,cy,r*1.1):sunG(cx,cy,r,rays);
+    const cc=cloudCover==null?100:cloudCover;
+    if(cc<15){icon=body(16,15,7);label=night?'Clear night':'Sunny'}
+    else if(cc<40){icon=`${body(12,11,6)}${cloudG(15,13,.55,'#cbd7dc')}`;label=night?'Mostly clear night':'Mostly sunny'}
+    else if(cc<65){icon=`${body(10.5,10,5.5)}${cloudG(4,7,.9,'#cbd7dc')}`;label=night?'Partly cloudy night':'Partly sunny'}
+    else if(cc<88){icon=`${body(9,8,4,false)}${cloudG(1,5,1,'#b9c5cb')}`;label=night?'Mostly cloudy night':'Mostly cloudy'}
+    else{icon=cloudG(1,4,1.05,'#97a5ac');label='Overcast'}
+  }
+  else if(snowfall>0.1){icon=`${cloud}<path d="M11 22v5m-2-4 4 3m0-3-4 4m10-5v5m-2-4 4 3m0-3-4 4" stroke="#e7edf0" stroke-width="1.2"/>`;label='Snow';}
+  else if(precipitation>0.1){icon=`${cloud}<path d="m11 22-1 3m7-3-1 3m7-3-1 3" stroke="#69b8ff" stroke-width="1.8" stroke-linecap="round"/>`;label='Rain';}
+  else if(cloudCover==null||cloudCover>=70){icon=cloud;label='Cloudy';}
+  else if(cloudCover>=25){icon=`${sun}${cloud}`;label='Partly cloudy';}
+  else{icon=sun;label='Clear';}
+  return`<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 32 30" role="img" aria-label="${label}" style="filter:drop-shadow(0 0 1.2px #14232b)"><title>${label}</title>${icon}</svg>`;
+}
+function pointDayWeather(p,day){
+  const start=(3+day)*24,end=start+24,h=p.h,temperatures=h.temperature_2m.slice(start,end).filter(Number.isFinite);
+  const precipitation=h.precipitation.slice(start,end).reduce((sum,value)=>sum+(value||0),0);
+  let precipitationMin=null,precipitationMax=null;
+  const precipitationExpected=precipitation;
+  const precipitationRange=precipitationDailyRange(p,start,end);
+  if(precipitationRange){
+    precipitationMin=precipitationRange.min;
+    precipitationMax=precipitationRange.max;
+  }
+  const snowfall=h.snowfall.slice(start,end).reduce((sum,value)=>sum+(value||0),0);
+  const clouds=(h.cloud_cover||[]).slice(start,end).filter(Number.isFinite);
+  const cloudCover=clouds.length?clouds.reduce((sum,value)=>sum+value,0)/clouds.length:null;
+  return{
+    current:day===0?h.temperature_2m[p.nowIndex]:null,
+    min:temperatures.length?Math.min(...temperatures):null,
+    max:temperatures.length?Math.max(...temperatures):null,
+    precipitation,precipitationExpected,precipitationMin,precipitationMax,snowfall,cloudCover
+  };
+}
+function pointDayWeatherLabels(weather,day){
+  const precipitation=weather.precipitationMin==null
+    ?`${f(weather.precipitation,' mm',1)}`
+    :`${f(weather.precipitationMin,'–',1)}${f(weather.precipitationMax,' mm',1)}`;
+  const temperature=day===0
+    ?`${f(weather.current,'°C')} · ${f(weather.min,'–',1)}${f(weather.max,'°C',1)}`
+    :`${f(weather.min,'–',1)}${f(weather.max,'°C',1)}`;
+  return{temperature,precipitation};
+}
+function selectedSnowLevels(points,day){
+  const start=(3+day)*24,end=start+24;
+  return points.map(point=>{
+    const hourlyValues=key=>(point.h[key]||[]).slice(start,end).map(value=>Number.isFinite(value)?value:null);
+    return{point,snowfall:hourlyValues('snowfall_height'),freezing:hourlyValues('freezing_level_height')};
+  });
+}
+function dayHasPrecipitation(points,day){
+  const start=(3+day)*24,end=start+24;
+  return points.some(p=>(p.h?.precipitation||[]).slice(start,end).some(v=>Number.isFinite(v)&&v>0));
+}
+/* Only the valley location is used: its freezing level always, its snowfall altitude only on days with precipitation. */
+function valleyLevels(points,day){
+  const valley=points.find(p=>p.key==='valley')||points[0];
+  if(!valley)return[];
+  const level=selectedSnowLevels([valley],day)[0];
+  return[{...level,snowfall:dayHasPrecipitation(points,day)?level.snowfall:[]}];
+}
+function snowLevelSummary(points,day){
+  const level=valleyLevels(points,day)[0];
+  if(!level)return'';
+  const altitudeRange=values=>{
+    const valid=values.filter(Number.isFinite);
+    if(!valid.length)return'';
+    const low=Math.round(Math.min(...valid)),high=Math.round(Math.max(...valid));
+    return low===high?`${low} m`:`${low}–${high} m`;
+  };
+  const snowfall=altitudeRange(level.snowfall),freezing=altitudeRange(level.freezing),color=esc(level.point.color||'#fff');
+  const row=(cls,text)=>`<div class="altitude-key"><span class="altitude-samples" style="color:${color}"><i class="${cls}"></i></span><span>${text}</span></div>`;
+  return`${snowfall?row('snowfall-sample',`Snowfall altitude ${snowfall}`):''}${freezing?row('freezing-sample',`Freezing level ${freezing}`):''}`;
+}
+function mountainDiagram(b,pts,day,terrainProfile,terrainProfileError){
+  const points=pts.filter(p=>isFinite(p.elev));
+  if(!points.length)return'';
+  const snowLevels=valleyLevels(points,day);
+  const problems=b.avalancheProblems||[];
+  const ratings=(b.dangerRatings||[]).map(r=>{
+    const elevation=r.elevation||{},lo=elevation.lowerBound==null||elevation.lowerBound===''?null:Number(elevation.lowerBound),hi=elevation.upperBound==null||elevation.upperBound===''?null:Number(elevation.upperBound);
+    return{mainValue:r.mainValue,level:(DANGER[r.mainValue]||[0])[0],lo:isFinite(lo)?lo:null,hi:isFinite(hi)?hi:null};
+  });
+  const ranges=problems.map(a=>{
+    const elevation=a.elevation||{},lo=elevation.lowerBound==null||elevation.lowerBound===''?null:Number(elevation.lowerBound),hi=elevation.upperBound==null||elevation.upperBound===''?null:Number(elevation.upperBound);
+    const rating=ratings.find(r=>r.mainValue===a.dangerRatingValue);
+    return{elevation,problemType:a.problemType,level:(DANGER[a.dangerRatingValue]||[rating?.level||0])[0],lo:isFinite(lo)?lo:null,hi:isFinite(hi)?hi:null};
+  });
+  const values=points.map(p=>p.elev).concat((terrainProfile||[]).map(q=>q.elev),ranges.flatMap(r=>[r.lo,r.hi].filter(v=>v!=null)),ratings.flatMap(r=>[r.lo,r.hi].filter(v=>v!=null)),snowLevels.flatMap(level=>[...level.snowfall,...level.freezing]).filter(Number.isFinite));
+  const rawMin=Math.min(...values),rawMax=Math.max(...values),padding=Math.max(80,(rawMax-rawMin)*.08);
+  const min=Math.floor((rawMin-padding)/100)*100,max=Math.ceil((rawMax+padding)/100)*100;
+  const GEO=terrainProfile?.isRoute?(()=>{
+  const profileLeft=28,profileRight=266,profileWidth=profileRight-profileLeft,top=18,bottom=124,y=v=>bottom-(v-min)/(max-min||1)*(bottom-top);
+  const summit=points.find(p=>p.key==='peak')||points[points.length-1];
+  const lowest=points.reduce((b,p)=>p.elev<b.elev?p:b,points[0]);
+  const prof=terrainProfile&&terrainProfile.length>1?terrainProfile:null;
+  const totalDist=prof?(prof[prof.length-1].dist||1):1;
+  const rx=d=>profileLeft+d/totalDist*profileWidth;
+  const profTop=prof?prof.reduce((b,q)=>q.elev>b.elev?q:b,prof[0]):null;
+  const topElev=Math.max(summit.elev,profTop?profTop.elev:-Infinity);
+  const lowElev=Math.min(lowest.elev,prof?Math.min(...prof.map(q=>q.elev)):Infinity);
+  const apexX=profTop?rx(profTop.dist):147;
+  const triangle=prof?`M ${profileLeft} ${bottom} ${prof.map(q=>`L ${rx(q.dist).toFixed(1)} ${y(q.elev).toFixed(1)}`).join(' ')} L ${profileRight} ${bottom} Z`:`M ${profileLeft} ${bottom} L ${apexX} ${y(summit.elev).toFixed(1)} L ${profileRight} ${bottom} Z`;
+  const peakHeight=bottom-y(summit.elev);
+  const nearestX=p=>prof.reduce((b,q)=>{const d=q.ll.distanceTo(p.ll);return d<b.d?{d,x:q.dist}:b},{d:Infinity,x:0}).x;
+  const xs=Object.fromEntries(points.map(p=>[p.key,prof?rx(nearestX(p)):profileLeft+(bottom-y(p.elev))/peakHeight*(apexX-profileLeft)]));
+  const snowSamples=sampleRouteSnowDepth(prof);
+  const snowDepthExaggeration=700,elevationScale=(bottom-top)/Math.max(1,max-min);
+  const maxSnowDepth=Math.max(0,...snowSamples.map(q=>q.depth??0));
+  const maxSnowOffset=maxSnowDepth/100*elevationScale*snowDepthExaggeration;
+  const viewLeft=24,viewRight=274,viewTop=Math.min(15,y(topElev)-maxSnowOffset-4),viewBottom=Math.max(125,bottom+4);
+  const diagramViewBox=`${viewLeft.toFixed(1)} ${viewTop.toFixed(1)} ${(viewRight-viewLeft).toFixed(1)} ${(viewBottom-viewTop).toFixed(1)}`;
+  const snowpackPath=(()=>{
+    const segs=[];let cur=[];
+    snowSamples.forEach(q=>{if(q.depth==null){if(cur.length)segs.push(cur);cur=[]}else cur.push(q)});
+    if(cur.length)segs.push(cur);
+    const d=segs.filter(sg=>sg.some(q=>q.depth>0)).map(sg=>{
+      const up=sg.map(q=>[rx(q.dist),y(q.elev)-q.depth/100*elevationScale*snowDepthExaggeration]),dn=sg.slice().reverse().map(q=>[rx(q.dist),y(q.elev)]);
+      return[...up,...dn].map(([a,c],i)=>`${i?'L':'M'}${a.toFixed(1)},${c.toFixed(1)}`).join(' ')+' Z';
+    }).join(' ');
+    return d?`<path d="${d}" fill="#f5f8fa" fill-opacity=".92"><title>WhiteRisk snow depth at each route sample (raw values, no averaging), stacked on the terrain elevation along the route; thickness is enlarged for visibility</title></path>`:'';
+  })();
+  const routeSummary=prof?.isRoute?(()=>{
+    let up=0,dn=0;for(let i=1;i<prof.length;i++){const d=prof[i].elev-prof[i-1].elev;if(d>0)up+=d;else dn-=d}
+    return`<div class="hint"><b>${esc(prof.meta.name)}</b> (${esc(prof.meta.kind)}) · ${(totalDist/1000).toFixed(1)} km · ↑${Math.round(up)} m ↓${Math.round(dn)} m${maxSnowDepth?` · snow depth up to ${Math.round(maxSnowDepth)} cm`:''} · ${prof.length} raw samples, low end left</div>`;
+  })():'';
+  const diagramLow=Math.max(min,lowElev),diagramHigh=Math.min(max,topElev);
+  return{profileLeft,profileRight,profileWidth,top,bottom,y,apexX,summit,triangle,xs,diagramViewBox,snowpackPath,diagramLow,diagramHigh,routeSummary,viewTop};
+  })():(()=>{
+  const routeSummary='';
+  const profileLeft=28,profileRight=266,profileWidth=profileRight-profileLeft,top=18,bottom=124,y=v=>bottom-(v-min)/(max-min||1)*(bottom-top),apexX=147;
+  const summit=points.find(p=>p.key==='peak')||points[points.length-1];
+  const triangle=`M ${profileLeft} ${bottom} L ${apexX} ${y(summit.elev).toFixed(1)} L ${profileRight} ${bottom} Z`;
+  const peakHeight=bottom-y(summit.elev);
+  const xs=Object.fromEntries(points.map(p=>[p.key,profileLeft+(bottom-y(p.elev))/peakHeight*(apexX-profileLeft)]));
+  const lowest=points.reduce((b,p)=>p.elev<b.elev?p:b,points[0]);
+  const mapSnowDepthPoints=sampleSnowDepthProfile(terrainProfile);
+  const snowDepthPoints=mapSnowDepthPoints.sort((a,b)=>a.elev-b.elev);
+  const snowDepthExaggeration=700;
+  const elevationScale=peakHeight/Math.max(1,summit.elev-min);
+  const snowDepthAt=elevation=>{
+    if(!snowDepthPoints.length)return null;
+    if(elevation<=snowDepthPoints[0].elev)return snowDepthPoints[0].depth;
+    for(let i=1;i<snowDepthPoints.length;i++){
+      const upper=snowDepthPoints[i],lower=snowDepthPoints[i-1];
+      if(elevation<=upper.elev){
+        const range=upper.elev-lower.elev;
+        const fraction=range?(elevation-lower.elev)/range:1;
+        return lower.depth+(upper.depth-lower.depth)*fraction;
+      }
+    }
+    return snowDepthPoints[snowDepthPoints.length-1].depth;
+  };
+  const maxSnowDepth=Math.max(0,...snowDepthPoints.map(p=>p.depth));
+  const maxSnowOffset=maxSnowDepth/100*elevationScale*snowDepthExaggeration;
+  const viewLeft=24,viewRight=274;
+  const viewTop=Math.min(15,y(summit.elev)-maxSnowOffset-4);
+  const viewBottom=Math.max(125,bottom+4);
+  const diagramViewBox=`${viewLeft.toFixed(1)} ${viewTop.toFixed(1)} ${(viewRight-viewLeft).toFixed(1)} ${(viewBottom-viewTop).toFixed(1)}`;
+  const snowpackPath=snowDepthPoints.some(p=>p.depth>0)?(()=>{
+    const profileElevations=[...new Set([min,...snowDepthPoints.map(p=>p.elev),summit.elev])]
+      .filter(elevation=>elevation>=min&&elevation<=summit.elev).sort((a,b)=>a-b);
+    const snowOffset=elevation=>Math.max(0,snowDepthAt(elevation))/100*elevationScale*snowDepthExaggeration;
+    const leftX=elevation=>profileLeft+(bottom-y(elevation))/peakHeight*(apexX-profileLeft);
+    const rightX=elevation=>profileRight-(bottom-y(elevation))/peakHeight*(profileRight-apexX);
+    const snowPoint=(elevation,side)=>{
+      const x=side==='left'?leftX(elevation):rightX(elevation);
+      return[x,y(elevation)-snowOffset(elevation)];
+    };
+    const pathForSide=points=>points.map(([xPos,yPos],i)=>`${i?'L':'M'}${xPos.toFixed(1)},${yPos.toFixed(1)}`).join(' ')+' Z';
+    const leftSnow=[
+      ...profileElevations.map(elevation=>snowPoint(elevation,'left')),
+      ...profileElevations.slice().reverse().map(elevation=>[leftX(elevation),y(elevation)])
+    ];
+    const rightSnow=[
+      ...profileElevations.slice().reverse().map(elevation=>snowPoint(elevation,'right')),
+      ...profileElevations.map(elevation=>[rightX(elevation),y(elevation)])
+    ];
+    const path=`${pathForSide(leftSnow)} ${pathForSide(rightSnow)}`;
+    return`<path d="${path}" fill="#f5f8fa" fill-opacity=".92"><title>WhiteRisk snow depth sampled along the route and plotted by terrain elevation; thickness is enlarged for visibility</title></path>`;
+  })():'';
+  const diagramLow=Math.max(min,lowest.elev);
+  const diagramHigh=Math.min(max,summit.elev);
+  return{profileLeft,profileRight,profileWidth,top,bottom,y,apexX,summit,triangle,xs,diagramViewBox,snowpackPath,diagramLow,diagramHigh,routeSummary,viewTop};
+  })();
+  const{profileLeft,profileRight,profileWidth,top,bottom,y,apexX,summit,triangle,xs,diagramViewBox,snowpackPath,diagramLow,diagramHigh,routeSummary,viewTop}=GEO;
+  const levelColor=level=>Object.values(DANGER).find(v=>v[0]===level)?.[1]||'#808080';
+  const dangerM=dangerModel(b);
+  const problemRatings=ranges.filter(r=>r.level>0);
+  const boundedRatings=ratings.filter(r=>r.lo!=null||r.hi!=null);
+  const hasBoundedProblems=problemRatings.some(r=>r.lo!=null||r.hi!=null);
+  const levelOneStarts=[...ratings,...ranges].filter(r=>r.level===1&&r.lo!=null).map(r=>r.lo);
+  const levelOneStart=levelOneStarts.length?Math.min(...levelOneStarts):null;
+  const defaultRatings=hasBoundedProblems?[...boundedRatings,{level:1,lo:levelOneStart,hi:null}]:boundedRatings.length?boundedRatings:ratings;
+  const baseRatings=levelOneStart==null?defaultRatings:[...defaultRatings,{level:0,lo:null,hi:levelOneStart}];
+  const levelZeroRanges=baseRatings.filter(r=>r.level===0);
+  const zones=problemRatings.length?problemRatings:baseRatings;
+  const ratingAreas=(()=>{
+    const boundaries=[min,max,...zones.flatMap(r=>[r.lo==null?min:r.lo,r.hi==null?max:r.hi].map(v=>Math.max(min,Math.min(max,v)))),...baseRatings.flatMap(r=>[r.lo==null?min:r.lo,r.hi==null?max:r.hi].map(v=>Math.max(min,Math.min(max,v))))];
+    const sorted=[...new Set(boundaries)].sort((a,b)=>a-b),areas=[];
+    for(let i=0;i<sorted.length-1;i++){
+      const lo=sorted[i],hi=sorted[i+1],mid=(lo+hi)/2;
+      if(lo>=hi)continue;
+      const info=dangerM.at(mid);
+      if(!info)continue;
+      const{level,sub}=info;
+      const previous=areas[areas.length-1];
+      if(previous&&previous.level===level&&previous.sub===sub&&previous.hi===lo)previous.hi=hi;
+      else areas.push({lo,hi,level,sub});
+    }
+    return areas;
+  })();
+  const lowerLevelStartByAltitude=new Map();
+  zones.forEach(r=>{
+    if(r.level<=0||r.lo==null||!zones.some(other=>other!==r&&other.level>r.level&&(other.lo==null||other.lo<r.lo)&&(other.hi==null||other.hi>r.lo)))return;
+    lowerLevelStartByAltitude.set(r.lo,Math.min(lowerLevelStartByAltitude.get(r.lo)??Infinity,r.level));
+  });
+  const lowerLevelStartLines=[...lowerLevelStartByAltitude].map(([altitude,level])=>`<line x1="${profileLeft}" x2="${profileRight}" y1="${y(altitude).toFixed(1)}" y2="${y(altitude).toFixed(1)}" stroke="${levelColor(level)}" stroke-width="1.5"><title>Lower danger level ${level} starts at ${altitude} m</title></line>`).join('');
+  const ratingZones=ratingAreas.map(a=>{
+    const lo=Math.max(min,a.lo),hi=Math.min(max,a.hi);
+    if(lo>=hi)return'';
+    const yt=y(hi),yb=y(lo);
+    return`<rect x="${profileLeft}" y="${yt.toFixed(1)}" width="${profileWidth}" height="${(yb-yt).toFixed(1)}" fill="${levelColor(a.level)}"/>`;
+  }).join('');
+  const ratingLevelLabels=ratingAreas.map(a=>{
+    const lo=Math.max(diagramLow,a.lo),hi=Math.min(diagramHigh,a.hi);
+    if(lo>=hi)return'';
+    const center=(y(hi)+y(lo))/2;
+    return`<text x="${apexX}" y="${(center+2.5).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" fill="#000">${a.level||''}${SUB_MARK[a.sub]||''}</text>`;
+  }).join('');
+  const timeX=hour=>profileLeft+hour/23*profileWidth;
+  const hourlyPath=values=>{
+    let active=false,path='';
+    values.forEach((value,i)=>{
+      if(!Number.isFinite(value)){active=false;return}
+      path+=`${active?'L':'M'}${timeX(i).toFixed(1)},${y(value).toFixed(1)}`;
+      active=true;
+    });
+    return path;
+  };
+  const levelPaths=snowLevels.map(level=>{
+    const color=esc(level.point.color||'#fff'),freezingPath=hourlyPath(level.freezing),snowfallPath=level.snowfall.some(Number.isFinite)?hourlyPath(level.snowfall):'';
+    return`<path d="${freezingPath}" fill="none" stroke="${color}" stroke-width="1.3" stroke-linejoin="round"><title>Hourly freezing level (valley location) across the selected day</title></path>${snowfallPath?`<path d="${snowfallPath}" fill="none" stroke="${color}" stroke-width="1.3" stroke-dasharray="1 2" stroke-linecap="round" stroke-linejoin="round"><title>Hourly snowfall altitude across the selected day</title></path>`:''}`;
+  }).join('');
+  const markers=points.map(p=>{
+    const px=xs[p.key]??apexX,py=y(p.elev);
+    const mapDepth=snowDepthSampler?.(p.ll);
+    const elevText=`${Math.round(p.elev)} m`,snowDepth=`snow depth ${f(mapDepth??p.depth,' cm')}`;
+    const blockWidth=Math.max(p.name.length*3.4+4+elevText.length*3.2,day>=0?snowDepth.length*2.7:0);
+    const leftSpace=px-profileLeft-8,rightSpace=profileRight-px-8;
+    const side=rightSpace>=blockWidth||rightSpace>=leftSpace?'right':'left';
+    const tx=(side==='right'?px+8:px-8).toFixed(1),anchor=side==='right'?'start':'end';
+    const contrast='fill="#101820" stroke="#fff" stroke-opacity=".9" stroke-width="1.2" paint-order="stroke" stroke-linejoin="round"';
+    const depthLabel=day>=0?`<text x="${tx}" y="${(py+6).toFixed(1)}" text-anchor="${anchor}" font-size="5.8" ${contrast}>${snowDepth}</text>`:'';
+    return`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4" fill="${p.color||'#69b8ff'}" stroke="#e7edf0" stroke-width="1.5"/><text x="${tx}" y="${(py-1.5).toFixed(1)}" text-anchor="${anchor}" font-size="7.5" font-weight="700" ${contrast}>${esc(p.name)}<tspan dx="3" font-size="6.5" font-weight="400">${elevText}</tspan></text>${depthLabel}`;
+  }).join('');
+  const levelSummary=snowLevelSummary(points,day);
+  return`<div class="mountain-diagram"><div class="mountain-layout"><svg viewBox="${diagramViewBox}" role="img" aria-label="Mountain profile with snow depth, avalanche danger, and hourly snowfall and freezing levels"><defs><clipPath id="profileClip"><path d="${triangle}"/></clipPath></defs><rect x="${profileLeft}" y="${viewTop.toFixed(1)}" width="${profileWidth}" height="${(bottom-viewTop).toFixed(1)}" fill="#596166"/><path d="${triangle}" fill="#243e49"/><g clip-path="url(#profileClip)">${ratingZones}${lowerLevelStartLines}</g>${snowpackPath}<path d="${triangle}" fill="none" stroke="#82959d" stroke-width="1.2"/>${levelPaths}${ratingLevelLabels}${markers}</svg><div>${terrainProfileError?`<div class="hint">Terrain elevation unavailable; snow depth is not plotted: ${esc(terrainProfileError)}</div>`:''}${avalancheQuickInfo(b)}${levelSummary?`<div class="altitude-legend">${levelSummary}</div>`:''}</div></div></div>`;
+}
+function avalHtml(b,areaKey){
+  if(!b)return`<div class="aval-head"><div class="aval-meta"><h3>Avalanche bulletin</h3></div>${snowHistoryPanel()}</div><div class="hint">No bulletin region found at any selected forecast point (the SLF bulletin covers Switzerland only, and may not be published outside winter). Source: <a href="https://www.slf.ch" target="_blank" rel="noopener">SLF</a>.</div>`;
+  const regions=(b.regions||[]).map(r=>r.name).filter(Boolean).join(', ');
+  const properties=areaKey?.properties||{};
+  const regionIds=[properties.regionID,properties.regionId,properties.region_id,properties.id].filter(Boolean);
+  const selectedRegion=(b.regions||[]).find(r=>regionIds.includes(r.regionID))||(b.regions||[])[0];
+  const regionId=selectedRegion?.regionID||regionIds[0];
+  const regionName=selectedRegion?.name||regions||'your area';
+  const regionLink=regionId?`<a href="https://whiterisk.ch/en/conditions/bulletin?regionId=${encodeURIComponent(regionId)}" target="_blank" rel="noopener noreferrer">${esc(regionName)}</a>`:esc(regionName);
+  const probs=(b.avalancheProblems||[]).map(a=>`<div class="prob"><b>${esc(PROB[a.problemType]||a.problemType||'Problem')}</b> · ${esc(elev(a.elevation))}${a.aspects?.length?' · aspects '+esc(a.aspects.join(', ')):''}${a.validTimePeriod&&a.validTimePeriod!=='all_day'?' · '+esc(a.validTimePeriod.replace('_',' ')):''}${a.comment?'<div>'+clean(a.comment)+'</div>':''}</div>`).join('');
+  return`<div class="aval-head"><div class="aval-meta"><h3>Avalanche bulletin: ${regionLink}</h3><div class="hint">${b.publicationTime?' · published '+esc(new Date(b.publicationTime).toLocaleString('en-GB',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Zurich'})):''}</div></div>${snowHistoryPanel()}</div>
+  ${b.highlights?`<p><b>${esc(b.highlights)}</b></p>`:''}
+  <div class="txt">${probs?`<h4>Avalanche problems</h4>${probs}`:''}${section('Danger description',b.avalancheActivity)}${section('Snowpack',b.snowpackStructure)}${section('Tendency',b.tendency)}${section('Travel advisory',b.travelAdvisory)}</div>`;
+}
+
+/* ---------- UI ---------- */
+let STATE=null;
+function renderMeasurementStations(pts,day){
+  measurementLayer.clearLayers();
+  if(day>=0)return;
+  const stations=new Map();
+  pts.forEach(point=>{
+    const station=point.observed?.station;
+    if(station?.ll)stations.set(`${station.network}/${station.code}`,station);
+  });
+  stations.forEach(station=>{
+    L.circleMarker(station.ll,{radius:7,color:'#14232b',weight:2,fillColor:'#e5c7ff',fillOpacity:1,className:'measurement-station'})
+      .bindTooltip(`${station.name} · measurement station (${station.elevation} m)`)
+      .addTo(measurementLayer);
+  });
+}
+function renderPts(){
+  const{pts,day,bulletin,terrainProfile,terrainProfileError}=STATE;
+  renderMeasurementStations(pts,day);
+  $('elevation').innerHTML=bulletin?mountainDiagram(bulletin,pts,day,terrainProfile,terrainProfileError):'';
+  const s=(3+day)*24,e=s+24;
+  const actualSeries={temperature_2m:['temperatureAir','mean'],wind_speed_10m:['windVelocityMean','mean'],wind_gusts_10m:['windVelocityMax','max']};
+  const allValues=k=>pts.flatMap(P=>{
+    const values=P.h[k].slice(s,e).filter(Number.isFinite);
+    if(day<0&&actualSeries[k]){
+      const[key,aggregation]=actualSeries[k];
+      values.push(...observedHourly(P,key,day,aggregation).filter(Number.isFinite));
+    }
+    return values;
+  });
+  let tmin=Math.min(...allValues('temperature_2m')),tmax=Math.max(...allValues('temperature_2m'));
+  if(tmin===tmax){tmin-=1;tmax+=1}
+  const scale={
+    tmin,tmax,
+    precip:Math.max(...allValues('precipitation'),...pts.flatMap(P=>allPrecipitationMembers(P).flatMap(member=>member.slice(s,e).filter(Number.isFinite))),0.1),
+    wind:Math.max(...allValues('wind_speed_10m'),...allValues('wind_gusts_10m'),1),
+    sun:Math.max(...allValues('sunshine_duration').map(v=>v/3600),1)
+  };
+  const dayLabel=offset=>{
+    if(offset===-1)return'Yesterday';
+    if(offset===0)return'Today';
+    if(offset===1)return'Tomorrow';
+    const date=pts[0].h.time[(3+offset)*24]?.slice(0,10);
+    return date?new Intl.DateTimeFormat('en-GB',{weekday:'short',day:'numeric',timeZone:'UTC'}).format(new Date(`${date}T12:00:00Z`)):'';
+  };
+  $('tabs').innerHTML=[-2,-1,0,1,2,3,4]
+    .map(offset=>`<button class="${offset===day?'on':''}" data-d="${offset}"><span class="day-label">${dayLabel(offset)}</span><span class="day-points">${[...pts].sort((a,b)=>b.elev-a.elev).map(P=>{
+      const weather=pointDayWeather(P,offset),labels=pointDayWeatherLabels(weather,offset);
+      return`<span class="day-point">${weatherSymbol(weather.cloudCover,weather.precipitation,weather.snowfall,0,0,18)}<span class="day-weather"><span>${labels.temperature}</span><br><span>${labels.precipitation}</span></span></span>`;
+    }).join('')}</span></button>`).join('');
+  $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{STATE.day=+b.dataset.d;renderPts()});
+  $('pts').innerHTML=pts.map(P=>`<div class="pt" style="--c:${P.color}"><b><a href="${esc(P.meteoUrl)}" title="MeteoSwiss local forecast for ${esc(P.name)}" target="_blank" rel="noopener noreferrer">${esc(P.name)}</a> ${P.elev}m${observedStationSuffix(P,day)}</b>
+    ${chart(P,day,scale)}</div>`).join('');
+}
+let busy=false;
+async function analyse(ll,route=null,resort=null){
+  if(busy)return;busy=true;
+  const webcamToken=++webcamSearchToken;
+  clearWebcamHighlight();
+  webcamLayer.clearLayers();
+  webcamsById.clear();
+  webcamMarkersById.clear();
+  $('webcamStatus').textContent='Loading nearby webcams…';
+  measurementLayer.clearLayers();
+  $('elevation').innerHTML='';
+  $('pts').innerHTML='<div class="hint" style="grid-column:1/-1">Loading… (the first start downloads the MeteoSwiss point list, about 6000 points)</div>';
+  $('aval').innerHTML='';
+  let webcamLocationsFound=false;
+  try{
+    const routeProfile=route?await loadRouteProfile(route):null;
+    const pts=route?await findPointsForRoute(routeProfile):await findPoints(ll);
+    const snowHistoryTask=loadSnowHistory(pts,webcamToken).then(history=>({history}),error=>({error}));
+    const terrainProfileTask=(route?Promise.resolve(routeProfile):loadTerrainProfile(pts)).then(terrainProfile=>({terrainProfile}),error=>({error}));
+    webcamLocationsFound=true;
+    loadNearbyWebcams(pts,webcamToken,resort);
+    pointLayer.clearLayers();
+    pts.forEach(p=>L.marker(p.ll,{icon:L.divIcon({className:'',html:`<div class="pin" style="--c:${p.color}"></div>`,iconSize:[24,24],iconAnchor:[12,24]})}).bindTooltip(`${p.name} (${p.elev} m${p.routeKm!=null?` · ${p.routeKm.toFixed(1)} km from route`:''})`).addTo(pointLayer));
+    if(route)pts.forEach(p=>L.polyline([p.ll,p.routeLL],{color:'#14232b',weight:2,dashArray:'4 6'}).addTo(pointLayer));else L.polyline(pts.map(p=>p.ll),{color:'#14232b',weight:2,dashArray:'4 6'}).addTo(pointLayer);
+    $('aval').innerHTML='<div class="hint">Loading avalanche bulletin…</div>';
+    const bulletinTask=loadBulletins(pts.map(p=>p.ll)).then(bulletins=>({bulletins}),error=>({error}));
+    const observationTask=loadObservedStations(pts).then(observed=>({observed}),error=>({error}));
+    await Promise.all(pts.map(forecast));
+    const terrainResult=await terrainProfileTask;
+    if(terrainResult.error)console.warn('Could not load terrain elevation profile',terrainResult.error);
+    const observationResult=await observationTask;
+    if(observationResult.error){
+      console.warn('Could not load WhiteRisk station observations',observationResult.error);
+      pts.forEach(p=>p.observationError=observationResult.error.message);
+    }else{
+      observationResult.observed.forEach((observed,i)=>pts[i].observed=observed);
+      dedupeObservations(pts);
+    }
+    STATE={pts,day:0,terrainProfile:terrainResult.terrainProfile,terrainProfileError:terrainResult.error?.message};renderPts();
+    const bulletinResult=await bulletinTask;
+    if(bulletinResult.error){
+      console.warn(bulletinResult.error);
+      $('elevation').innerHTML='';
+      $('aval').innerHTML=`<h3>Avalanche bulletin</h3><div class="hint">Could not load the SLF bulletin (${esc(bulletinResult.error.message)}). Source: <a href="https://www.slf.ch" target="_blank" rel="noopener">SLF</a>.</div>`;
+    }else{
+      const selected=highestBulletin(pts,bulletinResult.bulletins);
+      STATE.bulletin=selected.bulletin;
+      renderPts();
+      $('aval').innerHTML=avalHtml(selected.bulletin,selected.areaKey);
+    }
+    if(bulletinResult.error)$('aval').innerHTML+=snowHistoryPanel();
+    renderSnowHistoryResult(snowHistoryTask,pts,webcamToken);
+  }catch(err){
+    if(!webcamLocationsFound)$('webcamStatus').textContent='Forecast locations unavailable; nearby webcams could not be searched.';
+    $('elevation').innerHTML='';
+    $('pts').innerHTML=`<div class="hint" style="grid-column:1/-1"><b>Something went wrong:</b> ${esc(err.message)}</div>`;
+  }
+  finally{busy=false}
+}
+[
+  ['snowDepthToggle','snowDepth'],['newSnow24Toggle','newSnow24'],['newSnow72Toggle','newSnow72'],['slopeToggle','slope'],
+  ['skiRoutesToggle','skiRoutes'],['snowshoeRoutesToggle','snowshoeRoutes'],['radarToggle','radar'],['avalancheToggle','avalanche'],['skiStatusToggle','skiStatus']
+].forEach(([control,id])=>$(control).onchange=event=>setMapOverlay(id,event.target.checked));
+['slope','skiRoutes','skiStatus'].forEach(id=>{$(overlayControlIds[id]).checked=true;setMapOverlay(id,true)});
+/* Snow depth is not shown by default, but its data is still loaded quietly: the elevation diagram needs it for the snow depth along the route. */
+loadSnowImage('snowDepth').then(result=>{
+  if(snowDepthSampler)return;
+  snowDepthSampler=result.sampleAt;
+  if(STATE?.bulletin)$('elevation').innerHTML=mountainDiagram(STATE.bulletin,STATE.pts,STATE.day,STATE.terrainProfile,STATE.terrainProfileError);
+}).catch(e=>console.warn('Snow depth data unavailable',e));
+</script>
+</body>
+</html>
