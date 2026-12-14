@@ -37,7 +37,7 @@
   .day-point{display:flex;align-items:center;gap:2px;min-width:0}
   .day-point svg{width:16px;height:16px;flex:none}
   .day-weather{font-size:7.5px;line-height:1.1;text-align:right;white-space:nowrap}
-  #pts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:8px 12px;background:var(--bg)}
+  #pts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:8px 12px;background:var(--bg)}
   .pt{border-top:5px solid var(--c);background:var(--paper);border-radius:6px;padding:6px 8px;min-width:0}
   .pt b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .row{display:flex;flex-wrap:wrap;gap:0 10px;font-size:12px;margin:1px 0}
@@ -74,6 +74,10 @@
   .quick-list{display:flex;flex-direction:column;gap:5px}
   .quick-row{display:grid;grid-template-columns:26px 46px minmax(0,1fr);gap:6px;align-items:center;padding:5px;border:1px solid var(--line);border-radius:7px;background:var(--paper);min-width:0}
   .quick-row .badge{min-width:24px;height:24px;padding:0 3px;font-size:12px}
+  .loc-table{width:100%;border-collapse:collapse;font-size:11px;margin-bottom:6px}
+  .loc-table th{color:var(--muted);font-weight:600;text-align:left;border-bottom:1px solid var(--line);padding:2px 4px}
+  .loc-table td{padding:3px 4px;white-space:nowrap}
+  .loc-table td i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;border:1px solid #e7edf0;vertical-align:-1px}
   .quick-row.quick-merged{grid-template-columns:26px minmax(0,1fr);align-items:start}
   .quick-sub{display:grid;grid-template-columns:46px minmax(0,1fr);gap:6px;align-items:center;margin-bottom:3px}
   .quick-compass{width:46px;height:46px}
@@ -170,7 +174,7 @@
 <div id="side">
   <div id="top"><div class="tabs" id="tabs"></div></div>
   <div id="elevation"></div>
-  <div id="pts"><div class="hint" style="grid-column:1/-1">Small dots mark all MeteoSwiss points. Enable ski or snowshoe routes and click a route to get the 3 closest forecast locations plus its elevation and snow-depth profile. Or click a place or mountain for three forecast locations, hourly graphs, and the full avalanche bulletin.</div></div>
+  <div id="pts"><div class="hint" style="grid-column:1/-1">Small dots mark all MeteoSwiss points. Enable ski or snowshoe routes and click a route to get the valley and top forecast locations plus its elevation and snow-depth profile. Or click a place or mountain for a valley and a top forecast location, hourly graphs, and the full avalanche bulletin.</div></div>
   <div id="aval"></div>
 </div>
 <div id="webcamStatus" hidden></div>
@@ -513,7 +517,7 @@ function meteoForecastUrl(point){
 async function findPoints(ll){
   const all=await loadPoints();let R=12000,c=[];
   while(R<=40000){c=all.map(p=>({...p,d:ll.distanceTo([p.lat,p.lng])})).filter(p=>p.d<R);if(c.length>=8)break;R*=2}
-  if(c.length<3)throw new Error('No MeteoSwiss points near here. Click within Switzerland.');
+  if(c.length<2)throw new Error('No MeteoSwiss points near here. Click within Switzerland.');
   const towns=all.filter(p=>p.type==='Postal code center');
   if(!towns.length)throw new Error('No town or village MeteoSwiss points are available.');
   const valley=towns.map(p=>({...p,d:ll.distanceTo([p.lat,p.lng])})).reduce((b,p)=>p.d<b.d?p:b);
@@ -521,12 +525,8 @@ async function findPoints(ll){
   if(!otherPoints.length)throw new Error('Not enough height difference here. Click closer to a mountain.');
   const summit=otherPoints.reduce((b,p)=>(p.alt-0.03*p.d>b.alt-0.03*b.d)?p:b);
   if(valley.alt>=summit.alt-100)throw new Error('Not enough height difference here. Click closer to a mountain.');
-  const target=(valley.alt+summit.alt)/2,cen=L.latLng((valley.lat+summit.lat)/2,(valley.lng+summit.lng)/2);
-  const midCandidates=c.filter(p=>(p.lat!==summit.lat||p.lng!==summit.lng)&&(p.lat!==valley.lat||p.lng!==valley.lng));
-  if(!midCandidates.length)throw new Error('Not enough distinct MeteoSwiss points here. Click elsewhere.');
-  const mid=midCandidates.reduce((b,p)=>{const s=q=>Math.abs(q.alt-target)+0.03*cen.distanceTo([q.lat,q.lng]);return s(p)<s(b)?p:b});
-  const pts=[['valley',valley],['mid',mid],['peak',summit]].map(([key,p])=>({key,name:p.name,elev:Math.round(p.alt),ll:L.latLng(p.lat,p.lng),meteoUrl:meteoForecastUrl(p)}));
-  const low=pts[0].elev,range=pts[2].elev-low;
+  const pts=[['valley',valley],['peak',summit]].map(([key,p])=>({key,name:p.name,elev:Math.round(p.alt),ll:L.latLng(p.lat,p.lng),meteoUrl:meteoForecastUrl(p)}));
+  const low=pts[0].elev,range=pts[1].elev-low;
   pts.forEach(p=>p.color=interpolateColor(VALLEY_COLOR,SUMMIT_COLOR,Math.max(0,Math.min(1,(p.elev-low)/range))));
   return pts;
 }
@@ -1029,12 +1029,6 @@ async function loadRouteProfile(route){
   const el=await fetchElevations(samples.map(q=>q.ll));
   let prof=samples.map((q,i)=>({...q,elev:el[i]}));
   if(prof[0].elev>prof[prof.length-1].elev)prof=prof.reverse().map(q=>({...q,dist:total-q.dist}));
-  /* A tour that does not return to its start is walked up and skied/walked back down the same line: draw both ways. */
-  const oneWay=prof[prof.length-1].dist,gap=prof[0].ll.distanceTo(prof[prof.length-1].ll);
-  if(gap>Math.max(150,oneWay*0.1)){
-    const back=prof.slice(0,-1).reverse().map(q=>({...q,dist:2*oneWay-q.dist}));
-    prof=prof.concat(back);
-  }
   prof.isRoute=true;prof.meta={name:route.name,kind:route.kind};
   return prof;
 }
@@ -1172,6 +1166,8 @@ function dangerColor(score){
 /* ---------- Altitude-aware avalanche danger overlay ---------- */
 /* Same level-by-elevation rules as the elevation diagram: bounded ratings and problem ranges
    decide the level at each altitude; if only an upper rating has a lower altitude line, the level below it is one lower. */
+/* Snow height scale of the elevation chart: 1 m of snow is always this share of the chart height (max-min), whatever the chart's range. */
+const SNOW_CHART_SHARE_PER_M=0.10;
 const SUB_MARK={plus:'+',neutral:'',minus:'-'};  /* neutral ("=", middle of the level) is shown as the plain number */
 /* Danger level by altitude. A rating or problem with an altitude range applies there. Where nothing states an altitude
    (e.g. the rating has no altitude and the problems say "above 2200 m"), the area outside is ONE LEVEL LOWER than the announced level. */
@@ -1747,7 +1743,7 @@ function weatherSymbol(cloudCover,precipitation,snowfall,x,y,size,opts={}){
   const cloud='<path d="M8 20h15a5 5 0 0 0 0-10 7 7 0 0 0-13-1 5 5 0 0 0-2 11Z" fill="#cbd7dc" stroke="#718792" stroke-width="1"/>';
   const sun='<circle cx="13" cy="10" r="5" fill="#f5c451" stroke="#e0a82d" stroke-width="1"/><path d="M13 1v3M13 16v3M4 10h3M19 10h3M6.5 3.5l2 2M17.5 14.5l2 2M19.5 3.5l-2 2M8.5 14.5l-2 2" stroke="#f5c451" stroke-width="1.5" stroke-linecap="round"/>';
   let icon,label;
-  if(opts.detailed&&!(snowfall>0.1)&&!(precipitation>0.1)){
+  if(opts.detailed!==false&&!(snowfall>0.1)&&!(precipitation>0.1)){
     /* five clearly different steps: clear, mostly clear, partly cloudy, mostly cloudy, overcast; moon instead of sun at night */
     const night=!!opts.night;
     const cloudPath='M8 20h15a5 5 0 0 0 0-10 7 7 0 0 0-13-1 5 5 0 0 0-2 11Z';
@@ -1866,9 +1862,8 @@ function mountainDiagram(b,pts,day,terrainProfile,terrainProfileError){
   const nearestX=p=>prof.reduce((b,q)=>{const d=q.ll.distanceTo(p.ll);return d<b.d?{d,x:q.dist}:b},{d:Infinity,x:0}).x;
   const xs=Object.fromEntries(points.map(p=>[p.key,prof?rx(nearestX(p)):profileLeft+(bottom-y(p.elev))/peakHeight*(apexX-profileLeft)]));
   const snowSamples=sampleRouteSnowDepth(prof);
-  const snowDepthExaggeration=700,elevationScale=(bottom-top)/Math.max(1,max-min);
   const maxSnowDepth=Math.max(0,...snowSamples.map(q=>q.depth??0));
-  const maxSnowOffset=maxSnowDepth/100*elevationScale*snowDepthExaggeration;
+  const maxSnowOffset=maxSnowDepth/100*(bottom-top)*SNOW_CHART_SHARE_PER_M;
   const viewLeft=24,viewRight=274,viewTop=Math.min(15,y(topElev)-maxSnowOffset-4),viewBottom=Math.max(125,bottom+4);
   const diagramViewBox=`${viewLeft.toFixed(1)} ${viewTop.toFixed(1)} ${(viewRight-viewLeft).toFixed(1)} ${(viewBottom-viewTop).toFixed(1)}`;
   const snowpackPath=(()=>{
@@ -1876,10 +1871,10 @@ function mountainDiagram(b,pts,day,terrainProfile,terrainProfileError){
     snowSamples.forEach(q=>{if(q.depth==null){if(cur.length)segs.push(cur);cur=[]}else cur.push(q)});
     if(cur.length)segs.push(cur);
     const d=segs.filter(sg=>sg.some(q=>q.depth>0)).map(sg=>{
-      const up=sg.map(q=>[rx(q.dist),y(q.elev)-q.depth/100*elevationScale*snowDepthExaggeration]),dn=sg.slice().reverse().map(q=>[rx(q.dist),y(q.elev)]);
+      const up=sg.map(q=>[rx(q.dist),y(q.elev)-q.depth/100*(bottom-top)*SNOW_CHART_SHARE_PER_M]),dn=sg.slice().reverse().map(q=>[rx(q.dist),y(q.elev)]);
       return[...up,...dn].map(([a,c],i)=>`${i?'L':'M'}${a.toFixed(1)},${c.toFixed(1)}`).join(' ')+' Z';
     }).join(' ');
-    return d?`<path d="${d}" fill="#f5f8fa" fill-opacity=".92"><title>WhiteRisk snow depth at each route sample (raw values, no averaging), stacked on the terrain elevation along the route; thickness is enlarged for visibility</title></path>`:'';
+    return d?`<path d="${d}" fill="#f5f8fa" fill-opacity=".92"><title>WhiteRisk snow depth at each route sample (raw values, no averaging) on top of the terrain; scale: 1 m of snow = 10% of the chart height</title></path>`:'';
   })();
   const routeSummary=prof?.isRoute?(()=>{
     let up=0,dn=0;for(let i=1;i<prof.length;i++){const d=prof[i].elev-prof[i-1].elev;if(d>0)up+=d;else dn-=d}
@@ -1889,7 +1884,7 @@ function mountainDiagram(b,pts,day,terrainProfile,terrainProfileError){
   return{profileLeft,profileRight,profileWidth,top,bottom,y,apexX,summit,triangle,xs,diagramViewBox,snowpackPath,diagramLow,diagramHigh,routeSummary,viewTop};
   })():(()=>{
   const routeSummary='';
-  const profileLeft=28,profileRight=266,profileWidth=profileRight-profileLeft,top=18,bottom=124,y=v=>bottom-(v-min)/(max-min||1)*(bottom-top),apexX=147;
+  const profileLeft=28,profileRight=266,profileWidth=profileRight-profileLeft,top=18,bottom=124,y=v=>bottom-(v-min)/(max-min||1)*(bottom-top),apexX=profileRight;
   const summit=points.find(p=>p.key==='peak')||points[points.length-1];
   const triangle=`M ${profileLeft} ${bottom} L ${apexX} ${y(summit.elev).toFixed(1)} L ${profileRight} ${bottom} Z`;
   const peakHeight=bottom-y(summit.elev);
@@ -1897,8 +1892,6 @@ function mountainDiagram(b,pts,day,terrainProfile,terrainProfileError){
   const lowest=points.reduce((b,p)=>p.elev<b.elev?p:b,points[0]);
   const mapSnowDepthPoints=sampleSnowDepthProfile(terrainProfile);
   const snowDepthPoints=mapSnowDepthPoints.sort((a,b)=>a.elev-b.elev);
-  const snowDepthExaggeration=700;
-  const elevationScale=peakHeight/Math.max(1,summit.elev-min);
   const snowDepthAt=elevation=>{
     if(!snowDepthPoints.length)return null;
     if(elevation<=snowDepthPoints[0].elev)return snowDepthPoints[0].depth;
@@ -1913,7 +1906,7 @@ function mountainDiagram(b,pts,day,terrainProfile,terrainProfileError){
     return snowDepthPoints[snowDepthPoints.length-1].depth;
   };
   const maxSnowDepth=Math.max(0,...snowDepthPoints.map(p=>p.depth));
-  const maxSnowOffset=maxSnowDepth/100*elevationScale*snowDepthExaggeration;
+  const maxSnowOffset=maxSnowDepth/100*(bottom-top)*SNOW_CHART_SHARE_PER_M;
   const viewLeft=24,viewRight=274;
   const viewTop=Math.min(15,y(summit.elev)-maxSnowOffset-4);
   const viewBottom=Math.max(125,bottom+4);
@@ -1921,7 +1914,7 @@ function mountainDiagram(b,pts,day,terrainProfile,terrainProfileError){
   const snowpackPath=snowDepthPoints.some(p=>p.depth>0)?(()=>{
     const profileElevations=[...new Set([min,...snowDepthPoints.map(p=>p.elev),summit.elev])]
       .filter(elevation=>elevation>=min&&elevation<=summit.elev).sort((a,b)=>a-b);
-    const snowOffset=elevation=>Math.max(0,snowDepthAt(elevation))/100*elevationScale*snowDepthExaggeration;
+    const snowOffset=elevation=>Math.max(0,snowDepthAt(elevation))/100*(bottom-top)*SNOW_CHART_SHARE_PER_M;
     const leftX=elevation=>profileLeft+(bottom-y(elevation))/peakHeight*(apexX-profileLeft);
     const rightX=elevation=>profileRight-(bottom-y(elevation))/peakHeight*(profileRight-apexX);
     const snowPoint=(elevation,side)=>{
@@ -1937,8 +1930,8 @@ function mountainDiagram(b,pts,day,terrainProfile,terrainProfileError){
       ...profileElevations.slice().reverse().map(elevation=>snowPoint(elevation,'right')),
       ...profileElevations.map(elevation=>[rightX(elevation),y(elevation)])
     ];
-    const path=`${pathForSide(leftSnow)} ${pathForSide(rightSnow)}`;
-    return`<path d="${path}" fill="#f5f8fa" fill-opacity=".92"><title>WhiteRisk snow depth sampled along the route and plotted by terrain elevation; thickness is enlarged for visibility</title></path>`;
+    const path=pathForSide(leftSnow);
+    return`<path d="${path}" fill="#f5f8fa" fill-opacity=".92"><title>WhiteRisk snow depth by elevation; scale: 1 m of snow = 10% of the chart height</title></path>`;
   })():'';
   const diagramLow=Math.max(min,lowest.elev);
   const diagramHigh=Math.min(max,summit.elev);
@@ -1987,7 +1980,7 @@ function mountainDiagram(b,pts,day,terrainProfile,terrainProfileError){
     const lo=Math.max(diagramLow,a.lo),hi=Math.min(diagramHigh,a.hi);
     if(lo>=hi)return'';
     const center=(y(hi)+y(lo))/2;
-    return`<text x="${apexX}" y="${(center+2.5).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" fill="#000">${a.level||''}${SUB_MARK[a.sub]||''}</text>`;
+    return`<text x="${Math.min(apexX,profileRight-24)}" y="${(center+2.5).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" fill="#000">${a.level||''}${SUB_MARK[a.sub]||''}</text>`;
   }).join('');
   const timeX=hour=>profileLeft+hour/23*profileWidth;
   const hourlyPath=values=>{
@@ -2005,18 +1998,14 @@ function mountainDiagram(b,pts,day,terrainProfile,terrainProfileError){
   }).join('');
   const markers=points.map(p=>{
     const px=xs[p.key]??apexX,py=y(p.elev);
-    const mapDepth=snowDepthSampler?.(p.ll);
-    const elevText=`${Math.round(p.elev)} m`,snowDepth=`snow depth ${f(mapDepth??p.depth,' cm')}`;
-    const blockWidth=Math.max(p.name.length*3.4+4+elevText.length*3.2,day>=0?snowDepth.length*2.7:0);
-    const leftSpace=px-profileLeft-8,rightSpace=profileRight-px-8;
-    const side=rightSpace>=blockWidth||rightSpace>=leftSpace?'right':'left';
-    const tx=(side==='right'?px+8:px-8).toFixed(1),anchor=side==='right'?'start':'end';
-    const contrast='fill="#101820" stroke="#fff" stroke-opacity=".9" stroke-width="1.2" paint-order="stroke" stroke-linejoin="round"';
-    const depthLabel=day>=0?`<text x="${tx}" y="${(py+6).toFixed(1)}" text-anchor="${anchor}" font-size="5.8" ${contrast}>${snowDepth}</text>`:'';
-    return`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4" fill="${p.color||'#69b8ff'}" stroke="#e7edf0" stroke-width="1.5"/><text x="${tx}" y="${(py-1.5).toFixed(1)}" text-anchor="${anchor}" font-size="7.5" font-weight="700" ${contrast}>${esc(p.name)}<tspan dx="3" font-size="6.5" font-weight="400">${elevText}</tspan></text>${depthLabel}`;
+    return`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4" fill="${p.color||'#69b8ff'}" stroke="#e7edf0" stroke-width="1.5"/>`;
   }).join('');
+  const locationTable=`<table class="loc-table"><thead><tr><th>Location</th><th>Height</th><th>Snow height</th></tr></thead><tbody>${points.map(p=>{
+    const depth=day>=0?f(snowDepthSampler?.(p.ll)??p.depth,' cm'):'–';
+    return`<tr><td><i style="background:${p.color||'#69b8ff'}"></i>${esc(p.name)}</td><td>${Math.round(p.elev)} m</td><td>${depth}</td></tr>`;
+  }).join('')}</tbody></table>`;
   const levelSummary=snowLevelSummary(points,day);
-  return`<div class="mountain-diagram"><div class="mountain-layout"><svg viewBox="${diagramViewBox}" role="img" aria-label="Mountain profile with snow depth, avalanche danger, and hourly snowfall and freezing levels"><defs><clipPath id="profileClip"><path d="${triangle}"/></clipPath></defs><rect x="${profileLeft}" y="${viewTop.toFixed(1)}" width="${profileWidth}" height="${(bottom-viewTop).toFixed(1)}" fill="#596166"/><path d="${triangle}" fill="#243e49"/><g clip-path="url(#profileClip)">${ratingZones}${lowerLevelStartLines}</g>${snowpackPath}<path d="${triangle}" fill="none" stroke="#82959d" stroke-width="1.2"/>${levelPaths}${ratingLevelLabels}${markers}</svg><div>${terrainProfileError?`<div class="hint">Terrain elevation unavailable; snow depth is not plotted: ${esc(terrainProfileError)}</div>`:''}${avalancheQuickInfo(b)}${levelSummary?`<div class="altitude-legend">${levelSummary}</div>`:''}</div></div></div>`;
+  return`<div class="mountain-diagram"><div class="mountain-layout"><svg viewBox="${diagramViewBox}" role="img" aria-label="Mountain profile with snow depth, avalanche danger, and hourly snowfall and freezing levels"><defs><clipPath id="profileClip"><path d="${triangle}"/></clipPath></defs><rect x="${profileLeft}" y="${viewTop.toFixed(1)}" width="${profileWidth}" height="${(bottom-viewTop).toFixed(1)}" fill="#596166"/><path d="${triangle}" fill="#243e49"/><g clip-path="url(#profileClip)">${ratingZones}${lowerLevelStartLines}</g>${snowpackPath}<path d="${triangle}" fill="none" stroke="#82959d" stroke-width="1.2"/>${levelPaths}${ratingLevelLabels}${markers}</svg><div>${locationTable}${terrainProfileError?`<div class="hint">Terrain elevation unavailable; snow depth is not plotted: ${esc(terrainProfileError)}</div>`:''}${avalancheQuickInfo(b)}${levelSummary?`<div class="altitude-legend">${levelSummary}</div>`:''}</div></div></div>`;
 }
 function avalHtml(b,areaKey){
   if(!b)return`<div class="aval-head"><div class="aval-meta"><h3>Avalanche bulletin</h3></div>${snowHistoryPanel()}</div><div class="hint">No bulletin region found at any selected forecast point (the SLF bulletin covers Switzerland only, and may not be published outside winter). Source: <a href="https://www.slf.ch" target="_blank" rel="noopener">SLF</a>.</div>`;
