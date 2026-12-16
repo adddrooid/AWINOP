@@ -1757,9 +1757,9 @@ function weatherSymbol(cloudCover,precipitation,snowfall,x,y,size,opts={}){
     const body=(cx,cy,r,rays)=>night?moonG(cx,cy,r*1.1):sunG(cx,cy,r,rays);
     const cc=cloudCover==null?100:cloudCover;
     if(cc<15){icon=body(16,15,7);label=night?'Clear night':'Sunny'}
-    else if(cc<40){icon=`${body(12,11,6)}${cloudG(15,13,.55,'#cbd7dc')}`;label=night?'Mostly clear night':'Mostly sunny'}
-    else if(cc<65){icon=`${body(10.5,10,5.5)}${cloudG(4,7,.9,'#cbd7dc')}`;label=night?'Partly cloudy night':'Partly sunny'}
-    else if(cc<88){icon=`${body(9,8,4,false)}${cloudG(1,5,1,'#b9c5cb')}`;label=night?'Mostly cloudy night':'Mostly cloudy'}
+    else if(cc<40){icon=`${body(12,11,7)}${cloudG(17,14,.5,'#cbd7dc')}`;label=night?'Mostly clear night':'Mostly sunny'}
+    else if(cc<65){icon=`${body(12,11,7)}${cloudG(9,9,.8,'#cbd7dc')}`;label=night?'Partly cloudy night':'Partly sunny'}
+    else if(cc<88){icon=`${body(12,11,7)}${cloudG(0,4,1.1,'#b9c5cb')}`;label=night?'Mostly cloudy night':'Mostly cloudy'}
     else{icon=cloudG(1,4,1.05,'#97a5ac');label='Overcast'}
   }
   else if(snowfall>0.1){icon=`${cloud}<path d="M11 22v5m-2-4 4 3m0-3-4 4m10-5v5m-2-4 4 3m0-3-4 4" stroke="#e7edf0" stroke-width="1.2"/>`;label='Snow';}
@@ -1829,6 +1829,9 @@ function snowLevelSummary(points,day){
   const row=(cls,text)=>`<div class="altitude-key"><span class="altitude-samples" style="color:${color}"><i class="${cls}"></i></span><span>${text}</span></div>`;
   return`${snowfall?row('snowfall-sample',`Snowfall altitude ${snowfall}`):''}${freezing?row('freezing-sample',`Freezing level ${freezing}`):''}`;
 }
+const lvlSnowflake=(cx,cy)=>`<g transform="translate(${cx} ${cy})" fill="none" stroke-linecap="round"><path d="M0-3.6V3.6M-3.1-1.8 3.1 1.8M-3.1 1.8 3.1-1.8" stroke="#101820" stroke-width="2.4"/><path d="M0-3.6V3.6M-3.1-1.8 3.1 1.8M-3.1 1.8 3.1-1.8" stroke="#e8f4ff" stroke-width="1.1"/><title>Snow above the snowfall altitude</title></g>`;
+const lvlRaindrop=(cx,cy)=>`<g transform="translate(${cx} ${cy})"><path d="M0-4C1.8-1.4 3 .1 3 1.7a3 3 0 0 1-6 0C-3 .1-1.8-1.4 0-4z" fill="#2f6fb5" stroke="#fff" stroke-width=".6"/><title>Rain below the snowfall altitude</title></g>`;
+const lvlThermometer=(cx,cy,color,label)=>`<g transform="translate(${cx} ${cy})"><rect x="-1.3" y="-5" width="2.6" height="7.2" rx="1.3" fill="${color}" stroke="#fff" stroke-width=".6"/><circle cx="0" cy="3" r="2.4" fill="${color}" stroke="#fff" stroke-width=".6"/><title>${label}</title></g>`;
 function mountainDiagram(b,pts,day,terrainProfile,terrainProfileError){
   const points=pts.filter(p=>isFinite(p.elev));
   if(!points.length)return'';
@@ -1864,7 +1867,7 @@ function mountainDiagram(b,pts,day,terrainProfile,terrainProfileError){
   const snowSamples=sampleRouteSnowDepth(prof);
   const maxSnowDepth=Math.max(0,...snowSamples.map(q=>q.depth??0));
   const maxSnowOffset=maxSnowDepth/100*(bottom-top)*SNOW_CHART_SHARE_PER_M;
-  const viewLeft=24,viewRight=274,viewTop=Math.min(15,y(topElev)-maxSnowOffset-4),viewBottom=Math.max(125,bottom+4);
+  const viewLeft=0,viewRight=274,viewTop=Math.min(15,y(topElev)-maxSnowOffset-4),viewBottom=Math.max(125,bottom+4);
   const diagramViewBox=`${viewLeft.toFixed(1)} ${viewTop.toFixed(1)} ${(viewRight-viewLeft).toFixed(1)} ${(viewBottom-viewTop).toFixed(1)}`;
   const snowpackPath=(()=>{
     const segs=[];let cur=[];
@@ -1907,7 +1910,7 @@ function mountainDiagram(b,pts,day,terrainProfile,terrainProfileError){
   };
   const maxSnowDepth=Math.max(0,...snowDepthPoints.map(p=>p.depth));
   const maxSnowOffset=maxSnowDepth/100*(bottom-top)*SNOW_CHART_SHARE_PER_M;
-  const viewLeft=24,viewRight=274;
+  const viewLeft=0,viewRight=274;
   const viewTop=Math.min(15,y(summit.elev)-maxSnowOffset-4);
   const viewBottom=Math.max(125,bottom+4);
   const diagramViewBox=`${viewLeft.toFixed(1)} ${viewTop.toFixed(1)} ${(viewRight-viewLeft).toFixed(1)} ${(viewBottom-viewTop).toFixed(1)}`;
@@ -1996,16 +1999,39 @@ function mountainDiagram(b,pts,day,terrainProfile,terrainProfileError){
     const color=esc(level.point.color||'#fff'),freezingPath=hourlyPath(level.freezing),snowfallPath=level.snowfall.some(Number.isFinite)?hourlyPath(level.snowfall):'';
     return`<path d="${freezingPath}" fill="none" stroke="${color}" stroke-width="1.3" stroke-linejoin="round"><title>Hourly freezing level (valley location) across the selected day</title></path>${snowfallPath?`<path d="${snowfallPath}" fill="none" stroke="${color}" stroke-width="1.3" stroke-dasharray="1 2" stroke-linecap="round" stroke-linejoin="round"><title>Hourly snowfall altitude across the selected day</title></path>`:''}`;
   }).join('');
-  const markers=points.map(p=>{
-    const px=xs[p.key]??apexX,py=y(p.elev);
-    return`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4" fill="${p.color||'#69b8ff'}" stroke="#e7edf0" stroke-width="1.5"/>`;
+  /* elevation scale on the left (numbers only): round heights plus the lowest and highest height shown */
+  const axisStep=[100,200,250,500,1000].find(st=>(max-min)/st<=7)||2000;
+  const axisTicks=[];
+  for(let t=Math.ceil(min/axisStep)*axisStep;t<=max;t+=axisStep){if(t-min>(max-min)*.07&&max-t>(max-min)*.07)axisTicks.push([t,false])}
+  axisTicks.push([Math.round(min),true],[Math.round(max),true]);
+  let axis='';
+  axisTicks.forEach(([t,edge])=>{
+    const ty=y(t);
+    axis+=`<line x1="${profileLeft}" x2="${profileRight}" y1="${ty.toFixed(1)}" y2="${ty.toFixed(1)}" stroke="#fff" stroke-opacity=".3" stroke-width=".5" stroke-dasharray="1 3"/><text x="${profileLeft-3}" y="${(ty+2.5).toFixed(1)}" text-anchor="end" font-size="7" fill="#a9bac2">${t}</text>`;
+  });
+  /* icons at the left end of the two level lines: snow above / rain below the snowfall altitude, cold above / warm below the freezing level */
+  const levelIcons=snowLevels.map(level=>{
+    /* x position across the day (00 h at the left edge, 23 h at the right edge) -> hour -> the line's value at that hour */
+    const atX=(values,cx)=>{
+      const h=Math.max(0,Math.min(23,(cx-profileLeft)/profileWidth*23)),i0=Math.floor(h),i1=Math.min(23,i0+1),a=values[i0],b=values[i1];
+      if(Number.isFinite(a)&&Number.isFinite(b))return a+(b-a)*(h-i0);
+      return Number.isFinite(a)?a:(Number.isFinite(b)?b:null);
+    };
+    let out='';
+    const fx=profileLeft+20,sx=profileLeft+8,fv=atX(level.freezing,fx),sv=atX(level.snowfall,sx);
+    if(fv!=null)out+=`<g transform="translate(${fx} ${y(fv).toFixed(1)}) scale(.85)"><title>Freezing level: below 0 °C above the line (blue), above 0 °C below it (red)</title><path d="M-1.2 0V-4.2a1.2 1.2 0 0 1 2.4 0V0z" fill="#2f8bff" stroke="#fff" stroke-width=".7" stroke-linejoin="round"/><path d="M-1.2 0H1.2V2.2A2.6 2.6 0 1 1-1.2 2.2z" fill="#e53935" stroke="#fff" stroke-width=".7" stroke-linejoin="round"/></g>`;
+    if(sv!=null)out+=lvlSnowflake(sx,y(sv)-6)+lvlRaindrop(sx,y(sv)+6);
+    return out;
   }).join('');
-  const locationTable=`<table class="loc-table"><thead><tr><th>Location</th><th>Height</th><th>Snow height</th></tr></thead><tbody>${points.map(p=>{
-    const depth=day>=0?f(snowDepthSampler?.(p.ll)??p.depth,' cm'):'–';
-    return`<tr><td><i style="background:${p.color||'#69b8ff'}"></i>${esc(p.name)}</td><td>${Math.round(p.elev)} m</td><td>${depth}</td></tr>`;
-  }).join('')}</tbody></table>`;
+  const markers=points.map(p=>{
+    const px=xs[p.key]??apexX,py=y(p.elev),isTop=p.key==='peak';
+    const depth=day>=0?f(snowDepthSampler?.(p.ll)??p.depth,' cm'):'';
+    const tx=(isTop?px-7:px+7).toFixed(1),anchor=isTop?'end':'start',y1=Math.min(py-1.2,bottom-9);
+    const halo='fill="#101820" stroke="#fff" stroke-opacity=".9" stroke-width="1.3" paint-order="stroke" stroke-linejoin="round"';
+    return`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4" fill="${p.color||'#69b8ff'}" stroke="#e7edf0" stroke-width="1.5"/><text x="${tx}" y="${y1.toFixed(1)}" text-anchor="${anchor}" font-size="7.5" font-weight="700" ${halo}>${Math.round(p.elev)}</text>${depth&&depth!=='–'?`<text x="${tx}" y="${(y1+7).toFixed(1)}" text-anchor="${anchor}" font-size="6.5" ${halo}>${depth}</text>`:''}`;
+  }).join('');
   const levelSummary=snowLevelSummary(points,day);
-  return`<div class="mountain-diagram"><div class="mountain-layout"><svg viewBox="${diagramViewBox}" role="img" aria-label="Mountain profile with snow depth, avalanche danger, and hourly snowfall and freezing levels"><defs><clipPath id="profileClip"><path d="${triangle}"/></clipPath></defs><rect x="${profileLeft}" y="${viewTop.toFixed(1)}" width="${profileWidth}" height="${(bottom-viewTop).toFixed(1)}" fill="#596166"/><path d="${triangle}" fill="#243e49"/><g clip-path="url(#profileClip)">${ratingZones}${lowerLevelStartLines}</g>${snowpackPath}<path d="${triangle}" fill="none" stroke="#82959d" stroke-width="1.2"/>${levelPaths}${ratingLevelLabels}${markers}</svg><div>${locationTable}${terrainProfileError?`<div class="hint">Terrain elevation unavailable; snow depth is not plotted: ${esc(terrainProfileError)}</div>`:''}${avalancheQuickInfo(b)}${levelSummary?`<div class="altitude-legend">${levelSummary}</div>`:''}</div></div></div>`;
+  return`<div class="mountain-diagram"><div class="mountain-layout"><svg viewBox="${diagramViewBox}" role="img" aria-label="Mountain profile with snow depth, avalanche danger, and hourly snowfall and freezing levels"><defs><clipPath id="profileClip"><path d="${triangle}"/></clipPath></defs><rect x="${profileLeft}" y="${viewTop.toFixed(1)}" width="${profileWidth}" height="${(bottom-viewTop).toFixed(1)}" fill="#596166"/><path d="${triangle}" fill="#243e49"/><g clip-path="url(#profileClip)">${ratingZones}${lowerLevelStartLines}</g>${snowpackPath}<path d="${triangle}" fill="none" stroke="#82959d" stroke-width="1.2"/>${axis}${levelPaths}${levelIcons}${ratingLevelLabels}${markers}</svg><div>${terrainProfileError?`<div class="hint">Terrain elevation unavailable; snow depth is not plotted: ${esc(terrainProfileError)}</div>`:''}${avalancheQuickInfo(b)}</div></div></div>`;
 }
 function avalHtml(b,areaKey){
   if(!b)return`<div class="aval-head"><div class="aval-meta"><h3>Avalanche bulletin</h3></div>${snowHistoryPanel()}</div><div class="hint">No bulletin region found at any selected forecast point (the SLF bulletin covers Switzerland only, and may not be published outside winter). Source: <a href="https://www.slf.ch" target="_blank" rel="noopener">SLF</a>.</div>`;
@@ -2114,7 +2140,7 @@ async function analyse(ll,route=null,resort=null){
       observationResult.observed.forEach((observed,i)=>pts[i].observed=observed);
       dedupeObservations(pts);
     }
-    STATE={pts,day:0,terrainProfile:terrainResult.terrainProfile,terrainProfileError:terrainResult.error?.message};renderPts();
+    STATE={pts,day:STATE?.day??0,terrainProfile:terrainResult.terrainProfile,terrainProfileError:terrainResult.error?.message};renderPts();
     const bulletinResult=await bulletinTask;
     if(bulletinResult.error){
       console.warn(bulletinResult.error);
