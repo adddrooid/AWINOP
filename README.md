@@ -2,8 +2,6 @@
 
 `AWINOP.html` is a single web page (no server, no build step). Open it in a modern browser with an internet connection. It combines a map with weather forecasts, snow data, the avalanche bulletin, ski resort status and webcams for a **valley** and a **top** location of the place or tour you click.
 
-> **About the example images.** The screenshots in this file were generated with **sample data and fictional place names** ("Talort", "Gipfel Nord", "Sample Resort"), because the real services cannot be queried when documenting. The page looks the same with live data, but the numbers in the images are not real forecasts. Never use this page as the only basis for a decision in the mountains: read the official avalanche bulletin (SLF) and the official forecasts.
-
 ## Contents
 
 1. [Using the page](#1-using-the-page)
@@ -281,10 +279,8 @@ Clearing the site data of the page in the browser removes these copies.
 
 ## 12. Known limits
 
-- Forecast values are model output; they can be wrong, especially in steep terrain and for precipitation type and amount.
 - The elevation profile uses a 90 m terrain model; steep ridges are smoothed, so ascent and descent figures taken from it are approximate.
 - Per-piste and per-lift status exists only for resorts whose reports supply it, and names must match; otherwise "not supplied" is shown.
 - LiftRadar's per-lift file is marked experimental by its authors and can change.
 - Public servers (Open-Meteo, Overpass, the SLF and swisstopo services) can be slow or refuse requests when busy. The page then shows a message instead of data.
 - The avalanche danger map colours are an interpolation by altitude of the published bulletin, not an official product.
-- This page is an aid for planning. It does not replace the official bulletin, local knowledge or a decision made on site.

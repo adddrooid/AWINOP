@@ -490,14 +490,14 @@ let ALL=null,POINTS_PROMISE=null;
 function loadPoints(){
   if(ALL)return Promise.resolve(ALL);
   if(!POINTS_PROMISE)POINTS_PROMISE=(async()=>{
-    try{const c=localStorage.getItem('msPoints_v3');if(c){ALL=JSON.parse(c);return ALL}}catch(e){}
+    try{const c=localStorage.getItem('msPoints_v4');if(c){ALL=JSON.parse(c);return ALL}}catch(e){}
     const r=await fetch(POINTS_URL);if(!r.ok)throw new Error(r.status+' '+POINTS_URL);
     const lines=new TextDecoder('latin1').decode(await r.arrayBuffer()).split(/\r?\n/).filter(Boolean);
     const sep=lines[0].includes(';')?';':',';
     const H=lines[0].split(sep).map(s=>s.trim().toLowerCase()),ix=re=>H.findIndex(h=>re.test(h));
-    const iN=ix(/point_name|name/),iType=ix(/point_type_en/),iA=ix(/height|alt|masl/),iLa=ix(/wgs84.*lat|lat/),iLo=ix(/wgs84.*lon|lon/);
-    ALL=lines.slice(1).map(l=>{const c=l.split(sep);return{name:c[iN],type:c[iType],alt:+c[iA],lat:+c[iLa],lng:+c[iLo]}}).filter(p=>p.name&&isFinite(p.alt)&&isFinite(p.lat)&&isFinite(p.lng));
-    try{localStorage.setItem('msPoints_v3',JSON.stringify(ALL))}catch(e){}
+    const iN=ix(/point_name|name/),iType=ix(/point_type_en/),iA=ix(/height|alt|masl/),iLa=ix(/wgs84.*lat|lat/),iLo=ix(/wgs84.*lon|lon/),iZip=ix(/^(plz|zip|postal_code|post_code)$/),iId=ix(/^point_id$/),iTypeId=ix(/^point_type_id$/);
+    ALL=lines.slice(1).map(l=>{const c=l.split(sep);return{name:c[iN],type:c[iType],alt:+c[iA],lat:+c[iLa],lng:+c[iLo],zip:iZip>=0?c[iZip]:null,pointId:iId>=0?c[iId]:null,typeId:iTypeId>=0?+c[iTypeId]:null}}).filter(p=>p.name&&isFinite(p.alt)&&isFinite(p.lat)&&isFinite(p.lng));
+    try{localStorage.setItem('msPoints_v4',JSON.stringify(ALL))}catch(e){}
     return ALL;
   })();
   return POINTS_PROMISE.catch(e=>{POINTS_PROMISE=null;throw e});
@@ -511,8 +511,12 @@ function interpolateColor(a,b,t){
   return'#'+c.map(v=>v.toString(16).padStart(2,'0')).join('');
 }
 function meteoForecastUrl(point){
+  // Official MeteoSwiss OGD point_id is the postal code for point_type_id 2.
+  // Do not extract arbitrary 4-digit numbers from other point identifiers.
+  const zip=(point.typeId===2||point.type==='Postal code center')&&/^\d{4}$/.test(String(point.pointId||''))?String(point.pointId):null;
+  if(!zip)return 'https://www.meteoswiss.admin.ch/#tab=forecast-map';
   const slug=point.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
-  return`https://www.meteoswiss.admin.ch/local-forecasts/${slug}.html#forecast-tab=detail-view`;
+  return `https://www.meteoswiss.admin.ch/local-forecasts/${slug}/${zip}.html#forecast-tab=detail-view`;
 }
 async function findPoints(ll){
   const all=await loadPoints();let R=12000,c=[];
@@ -549,11 +553,19 @@ loadPoints().then(points=>{
 async function forecast(p){
   const params=`latitude=${p.ll.lat}&longitude=${p.ll.lng}&elevation=${p.elev}&timezone=Europe/Zurich&past_days=3&forecast_days=5`;
   const[d,swissEnsemble,dwdEnsemble]=await Promise.all([
-    j(`https://api.open-meteo.com/v1/forecast?${params}&models=${MODEL}&hourly=temperature_2m,precipitation,snowfall,snowfall_height,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,sunshine_duration,freezing_level_height,snow_depth&daily=sunrise,sunset`),
+    j(`https://api.open-meteo.com/v1/forecast?${params}&models=${MODEL}&hourly=temperature_2m,precipitation,snowfall,snowfall_height,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,sunshine_duration,freezing_level_height,snow_depth,weather_code,visibility,cloud_cover_low,cloud_cover_mid,cloud_cover_high,relative_humidity_2m,dew_point_2m,cape&daily=sunrise,sunset`),
     j(`https://ensemble-api.open-meteo.com/v1/ensemble?${params}&models=${SWISS_ENSEMBLE_MODEL}&hourly=precipitation`).catch(error=>{console.warn('Could not load MeteoSwiss precipitation uncertainty',error);return null}),
     j(`https://ensemble-api.open-meteo.com/v1/ensemble?${params}&models=${FALLBACK_ENSEMBLE_MODEL}&hourly=precipitation`).catch(error=>{console.warn('Could not load fallback precipitation uncertainty',error);return null})
   ]);
+  const sunData=await j(`https://ensemble-api.open-meteo.com/v1/ensemble?${params}&models=${SWISS_ENSEMBLE_MODEL}&hourly=sunshine_duration`).catch(e=>{console.warn('Sunshine ensemble unavailable',e);return null});
+  p.sunEnsemble=sunData?.hourly||null;
   p.h=d.hourly;p.d=d.daily;
+  // Approximate lifting condensation level (LCL), not an observed cloud ceiling.
+  // AGL ~ 125 m per degree C of temperature/dewpoint spread; convert to AMSL.
+  p.h.cloud_base_estimated=(p.h.temperature_2m||[]).map((t,i)=>{
+    const dew=p.h.dew_point_2m?.[i];
+    return Number.isFinite(t)&&Number.isFinite(dew)?p.elev+125*Math.max(0,t-dew):null;
+  });
   if(swissEnsemble?.hourly)p.swissEnsemble=swissEnsemble.hourly;
   if(dwdEnsemble?.hourly)p.dwdEnsemble=dwdEnsemble.hourly;
   const hr=+new Intl.DateTimeFormat('en-GB',{hour:'numeric',hour12:false,timeZone:'Europe/Zurich'}).format(new Date());
@@ -670,6 +682,10 @@ function allPrecipitationMembers(p){
   return precipitationMembers(p.swissEnsemble).concat(precipitationMembers(p.dwdEnsemble));
 }
 
+  function sunshineRangeAt(p,i){
+    const vals=Object.entries(p.sunEnsemble||{}).filter(([k])=>/^sunshine_duration_member\d+$/.test(k)).map(([,v])=>v?.[i]).filter(Number.isFinite);
+    return vals.length?{min:Math.min(...vals),max:Math.max(...vals)}:null;
+  }
 /* ---------- Compact charts (viewBox 340 wide) ---------- */
 function chart(P,day,scale){
   const s=(3+day)*24,e=s+24,sl=k=>P.h[k].slice(s,e);
@@ -739,10 +755,15 @@ function chart(P,day,scale){
     const clearHours=(100-cloud)/100,height=clearHours/sm*24;
     return`<rect x="${x(i)-3}" y="${(28-height).toFixed(1)}" width="6" height="${height.toFixed(1)}" fill="#69b8ff"><title>Clear-sky equivalent ${clearHours.toFixed(2)} h · cloud cover ${Math.round(cloud)}%</title></rect>`;
   }).join('');
-  const c3=`<svg class="ch" viewBox="0 0 ${w} 38">${nightShade(4,28)}${grid(4,28)}${clearSkyBars}<line x1="${pl}" x2="${pl}" y1="4" y2="28" stroke="#51636c"/><line x1="${pl}" x2="${w-pr}" y1="28" y2="28" stroke="#51636c"/>${SU.map((v,i)=>{const h=(v||0)/3600/sm*24;return`<rect x="${x(i)-3}" y="${sy(v)}" width="6" height="${h}" fill="#f5c451"/>`}).join('')}<text x="${pl-3}" y="8" font-size="8" text-anchor="end" fill="#f5c451">${sm.toFixed(1)} h</text><text x="${pl-3}" y="27" font-size="8" text-anchor="end" fill="#f5c451">0</text>${ax(37)}<g transform="translate(${w-pr+14} 9)" stroke="#f5c451" stroke-width="1" stroke-linecap="round"><circle r="2.4" fill="#f5c451" stroke="none"/><path d="M0-5V-3.6M0 3.6V5M-5 0H-3.6M3.6 0H5M-3.5-3.5-2.5-2.5M2.5 2.5 3.5 3.5M-3.5 3.5-2.5 2.5M2.5-2.5 3.5-3.5"/><rect x="-7" y="-7" width="14" height="14" fill="transparent" stroke="none"/><title>Sunshine hours</title></g><g transform="translate(${w-pr+14} 21)"><path d="M-4.2 3h8a2.6 2.6 0 0 0 .3-5.2 3.6 3.6 0 0 0-6.9-.8A3 3 0 0 0-4.2 3Z" fill="#69b8ff"/><rect x="-7" y="-7" width="14" height="14" fill="transparent" stroke="none"/><title>No cloud cover</title></g>${nowLine(0,30)}</svg>`;
+  const sunWhiskers=SU.map((_,i)=>{
+    const r=sunshineRangeAt(P,s+i);if(!r)return'';
+    const lo=Math.max(0,Math.min(3600,r.min)),hi=Math.max(0,Math.min(3600,r.max)),xx=x(i),a=sy(hi),b=sy(lo);
+    return `<g stroke="#fff2a0" stroke-width=".9"><line x1="${xx}" x2="${xx}" y1="${a}" y2="${b}"/><line x1="${xx-2}" x2="${xx+2}" y1="${a}" y2="${a}"/><line x1="${xx-2}" x2="${xx+2}" y1="${b}" y2="${b}"/><title>Sunshine ensemble ${Math.round(lo/60)}–${Math.round(hi/60)} minutes</title></g>`;
+  }).join('');
+  const c3=`<svg class="ch" viewBox="0 0 ${w} 38">${nightShade(4,28)}${grid(4,28)}${clearSkyBars}${sunWhiskers}<line x1="${pl}" x2="${pl}" y1="4" y2="28" stroke="#51636c"/><line x1="${pl}" x2="${w-pr}" y1="28" y2="28" stroke="#51636c"/>${SU.map((v,i)=>{const h=(v||0)/3600/sm*24;return`<rect x="${x(i)-3}" y="${sy(v)}" width="6" height="${h}" fill="#f5c451"/>`}).join('')}<text x="${pl-3}" y="8" font-size="8" text-anchor="end" fill="#f5c451">${sm.toFixed(1)} h</text><text x="${pl-3}" y="27" font-size="8" text-anchor="end" fill="#f5c451">0</text>${ax(37)}<g transform="translate(${w-pr+14} 9)" stroke="#f5c451" stroke-width="1" stroke-linecap="round"><circle r="2.4" fill="#f5c451" stroke="none"/><path d="M0-5V-3.6M0 3.6V5M-5 0H-3.6M3.6 0H5M-3.5-3.5-2.5-2.5M2.5 2.5 3.5 3.5M-3.5 3.5-2.5 2.5M2.5-2.5 3.5-3.5"/><rect x="-7" y="-7" width="14" height="14" fill="transparent" stroke="none"/><title>Sunshine hours</title></g><g transform="translate(${w-pr+14} 21)"><path d="M-4.2 3h8a2.6 2.6 0 0 0 .3-5.2 3.6 3.6 0 0 0-6.9-.8A3 3 0 0 0-4.2 3Z" fill="#69b8ff"/><rect x="-7" y="-7" width="14" height="14" fill="transparent" stroke="none"/><title>No cloud cover</title></g>${nowLine(0,30)}</svg>`;
   const sunRise=sunTimes.find(([kind])=>kind==='rise')?.[1],sunSet=sunTimes.find(([kind])=>kind==='set')?.[1];
   const isNightHour=i=>sunRise!=null&&sunSet!=null?(i+.5<sunRise||i+.5>sunSet):(i<7||i>=18);
-  const hourSymbols=Array.from({length:24},(_,i)=>weatherSymbol(C[i],PR[i],SN[i],(x(i)-5.5).toFixed(1),1.5,11,{detailed:true,night:isNightHour(i)})).join('');
+  const hourSymbols=Array.from({length:24},(_,i)=>weatherSymbol(C[i],PR[i],SN[i],(x(i)-5.5).toFixed(1),1.5,11,{detailed:true,night:isNightHour(i),weatherCode:P.h.weather_code?.[s+i],visibility:P.h.visibility?.[s+i]})).join('');
   const c0=`<svg class="ch" viewBox="0 0 ${w} 15">${nightShade(0,15)}${hourSymbols}${nowLine(0,15)}</svg>`;
   return c0+c1+c2+c3;
 }
@@ -1743,7 +1764,17 @@ function weatherSymbol(cloudCover,precipitation,snowfall,x,y,size,opts={}){
   const cloud='<path d="M8 20h15a5 5 0 0 0 0-10 7 7 0 0 0-13-1 5 5 0 0 0-2 11Z" fill="#cbd7dc" stroke="#718792" stroke-width="1"/>';
   const sun='<circle cx="13" cy="10" r="5" fill="#f5c451" stroke="#e0a82d" stroke-width="1"/><path d="M13 1v3M13 16v3M4 10h3M19 10h3M6.5 3.5l2 2M17.5 14.5l2 2M19.5 3.5l-2 2M8.5 14.5l-2 2" stroke="#f5c451" stroke-width="1.5" stroke-linecap="round"/>';
   let icon,label;
-  if(opts.detailed!==false&&!(snowfall>0.1)&&!(precipitation>0.1)){
+  const code=opts.weatherCode,visibility=opts.visibility;
+  const storm=[95,96,99].includes(code);
+  const fog=[45,48].includes(code)||(Number.isFinite(visibility)&&visibility<1000&&!((precipitation||0)>0.1));
+  if(storm){
+    icon=`${cloud}<path d="M18 19l-5 7h5l-2 5 9-10h-6l3-2z" fill="#f5c451" stroke="#14232b" stroke-width=".8"/>`;
+    label='Thunderstorm';
+  }else if(fog){
+    icon=`${cloud}<path d="M3 23h25M5 26h22M3 29h25" stroke="#a9bac2" stroke-width="2" stroke-linecap="round"/>`;
+    label='Fog';
+  }
+  else if(opts.detailed!==false&&!(snowfall>0.1)&&!(precipitation>0.1)){
     /* five clearly different steps: clear, mostly clear, partly cloudy, mostly cloudy, overcast; moon instead of sun at night */
     const night=!!opts.night;
     const cloudPath='M8 20h15a5 5 0 0 0 0-10 7 7 0 0 0-13-1 5 5 0 0 0-2 11Z';
@@ -1782,7 +1813,11 @@ function pointDayWeather(p,day){
   const snowfall=h.snowfall.slice(start,end).reduce((sum,value)=>sum+(value||0),0);
   const clouds=(h.cloud_cover||[]).slice(start,end).filter(Number.isFinite);
   const cloudCover=clouds.length?clouds.reduce((sum,value)=>sum+value,0)/clouds.length:null;
-  return{
+  const codes=(h.weather_code||[]).slice(start,end);
+    const vis=(h.visibility||[]).slice(start,end);
+    const thunder=codes.some(c=>[95,96,99].includes(c));
+    const fog=codes.some(c=>[45,48].includes(c))||vis.some(v=>Number.isFinite(v)&&v<1000);
+    return{thunder,fog,
     current:day===0?h.temperature_2m[p.nowIndex]:null,
     min:temperatures.length?Math.min(...temperatures):null,
     max:temperatures.length?Math.max(...temperatures):null,
@@ -1846,7 +1881,7 @@ function mountainDiagram(b,pts,day,terrainProfile,terrainProfileError){
     const rating=ratings.find(r=>r.mainValue===a.dangerRatingValue);
     return{elevation,problemType:a.problemType,level:(DANGER[a.dangerRatingValue]||[rating?.level||0])[0],lo:isFinite(lo)?lo:null,hi:isFinite(hi)?hi:null};
   });
-  const values=points.map(p=>p.elev).concat((terrainProfile||[]).map(q=>q.elev),ranges.flatMap(r=>[r.lo,r.hi].filter(v=>v!=null)),ratings.flatMap(r=>[r.lo,r.hi].filter(v=>v!=null)),snowLevels.flatMap(level=>[...level.snowfall,...level.freezing]).filter(Number.isFinite));
+  const values=points.map(p=>p.elev).concat((terrainProfile||[]).map(q=>q.elev),ranges.flatMap(r=>[r.lo,r.hi].filter(v=>v!=null)),ratings.flatMap(r=>[r.lo,r.hi].filter(v=>v!=null)),snowLevels.flatMap(level=>[...level.snowfall,...level.freezing]).filter(Number.isFinite),...((points.find(p=>p.key==='valley')||points[0]).h.cloud_base_estimated?.slice((3+day)*24,(4+day)*24).filter(Number.isFinite)||[]));
   const rawMin=Math.min(...values),rawMax=Math.max(...values),padding=Math.max(80,(rawMax-rawMin)*.08);
   const min=Math.floor((rawMin-padding)/100)*100,max=Math.ceil((rawMax+padding)/100)*100;
   const GEO=terrainProfile?.isRoute?(()=>{
@@ -1995,6 +2030,18 @@ function mountainDiagram(b,pts,day,terrainProfile,terrainProfileError){
     });
     return path;
   };
+  const cloudPoint=points.find(p=>p.key==='valley')||points[0];
+  const cloudStart=(3+day)*24;
+  const baseValues=(cloudPoint.h.cloud_base_estimated||[]).slice(cloudStart,cloudStart+24);
+  const basePath=hourlyPath(baseValues);
+  const cloudBaseLine=basePath?`<path d="${basePath}" fill="none" stroke="#d9a3ff" stroke-width="1.5" stroke-dasharray="4 2"><title>Estimated cloud base (LCL), m AMSL</title></path>`:'';
+  const cloudBands=[['cloud_cover_low','Low'],['cloud_cover_mid','Mid'],['cloud_cover_high','High']].map(([key,label],row)=>{
+    const vals=(cloudPoint.h[key]||[]).slice(cloudStart,cloudStart+24);
+    return `<text x="0" y="${13+row*18}" font-size="10" fill="#cbd7dc">${label}</text>`+vals.map((v,i)=>`<rect x="${34+i*9.3}" y="${4+row*18}" width="8.8" height="12" fill="#b9d9f4" fill-opacity="${Number.isFinite(v)?.08+.92*Math.max(0,Math.min(100,v))/100:0}"><title>${label} ${Number.isFinite(v)?Math.round(v)+'%':'unavailable'} at ${i}:00</title></rect>`).join('');
+  }).join('');
+  const goodBase=baseValues.filter(Number.isFinite);
+  const baseLabel=goodBase.length?`${Math.round(Math.min(...goodBase))}–${Math.round(Math.max(...goodBase))} m AMSL`:'unavailable';
+  const cloudPanel=`<div class="hint" style="margin-top:7px">Hourly cloud cover · ${esc(cloudPoint.name)}</div><svg viewBox="0 0 260 58" style="width:100%;max-width:360px" role="img" aria-label="Low middle high cloud cover">${cloudBands}</svg><div class="hint">Estimated cloud base (LCL): ${baseLabel}; purple dashed line, not measured ceiling</div>`;
   const levelPaths=snowLevels.map(level=>{
     const color=esc(level.point.color||'#fff'),freezingPath=hourlyPath(level.freezing),snowfallPath=level.snowfall.some(Number.isFinite)?hourlyPath(level.snowfall):'';
     return`<path d="${freezingPath}" fill="none" stroke="${color}" stroke-width="1.3" stroke-linejoin="round"><title>Hourly freezing level (valley location) across the selected day</title></path>${snowfallPath?`<path d="${snowfallPath}" fill="none" stroke="${color}" stroke-width="1.3" stroke-dasharray="1 2" stroke-linecap="round" stroke-linejoin="round"><title>Hourly snowfall altitude across the selected day</title></path>`:''}`;
@@ -2031,7 +2078,7 @@ function mountainDiagram(b,pts,day,terrainProfile,terrainProfileError){
     return`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4" fill="${p.color||'#69b8ff'}" stroke="#e7edf0" stroke-width="1.5"/><text x="${tx}" y="${y1.toFixed(1)}" text-anchor="${anchor}" font-size="7.5" font-weight="700" ${halo}>${Math.round(p.elev)}</text>${depth&&depth!=='–'?`<text x="${tx}" y="${(y1+7).toFixed(1)}" text-anchor="${anchor}" font-size="6.5" ${halo}>${depth}</text>`:''}`;
   }).join('');
   const levelSummary=snowLevelSummary(points,day);
-  return`<div class="mountain-diagram"><div class="mountain-layout"><svg viewBox="${diagramViewBox}" role="img" aria-label="Mountain profile with snow depth, avalanche danger, and hourly snowfall and freezing levels"><defs><clipPath id="profileClip"><path d="${triangle}"/></clipPath></defs><rect x="${profileLeft}" y="${viewTop.toFixed(1)}" width="${profileWidth}" height="${(bottom-viewTop).toFixed(1)}" fill="#596166"/><path d="${triangle}" fill="#243e49"/><g clip-path="url(#profileClip)">${ratingZones}${lowerLevelStartLines}</g>${snowpackPath}<path d="${triangle}" fill="none" stroke="#82959d" stroke-width="1.2"/>${axis}${levelPaths}${levelIcons}${ratingLevelLabels}${markers}</svg><div>${terrainProfileError?`<div class="hint">Terrain elevation unavailable; snow depth is not plotted: ${esc(terrainProfileError)}</div>`:''}${avalancheQuickInfo(b)}</div></div></div>`;
+  return`<div class="mountain-diagram"><div class="mountain-layout"><svg viewBox="${diagramViewBox}" role="img" aria-label="Mountain profile with snow depth, avalanche danger, and hourly snowfall and freezing levels"><defs><clipPath id="profileClip"><path d="${triangle}"/></clipPath></defs><rect x="${profileLeft}" y="${viewTop.toFixed(1)}" width="${profileWidth}" height="${(bottom-viewTop).toFixed(1)}" fill="#596166"/><path d="${triangle}" fill="#243e49"/><g clip-path="url(#profileClip)">${ratingZones}${lowerLevelStartLines}</g>${snowpackPath}<path d="${triangle}" fill="none" stroke="#82959d" stroke-width="1.2"/>${axis}${levelPaths}${cloudBaseLine}${levelIcons}${ratingLevelLabels}${markers}</svg><div>${terrainProfileError?`<div class="hint">Terrain elevation unavailable; snow depth is not plotted: ${esc(terrainProfileError)}</div>`:''}${avalancheQuickInfo(b)}${cloudPanel}</div></div></div>`;
 }
 function avalHtml(b,areaKey){
   if(!b)return`<div class="aval-head"><div class="aval-meta"><h3>Avalanche bulletin</h3></div>${snowHistoryPanel()}</div><div class="hint">No bulletin region found at any selected forecast point (the SLF bulletin covers Switzerland only, and may not be published outside winter). Source: <a href="https://www.slf.ch" target="_blank" rel="noopener">SLF</a>.</div>`;
@@ -2096,7 +2143,7 @@ function renderPts(){
   $('tabs').innerHTML=[-2,-1,0,1,2,3,4]
     .map(offset=>`<button class="${offset===day?'on':''}" data-d="${offset}"><span class="day-label">${dayLabel(offset)}</span><span class="day-points">${[...pts].sort((a,b)=>b.elev-a.elev).map(P=>{
       const weather=pointDayWeather(P,offset),labels=pointDayWeatherLabels(weather,offset);
-      return`<span class="day-point">${weatherSymbol(weather.cloudCover,weather.precipitation,weather.snowfall,0,0,18)}<span class="day-weather"><span>${labels.temperature}</span><br><span>${labels.precipitation}</span></span></span>`;
+      return`<span class="day-point">${weatherSymbol(weather.cloudCover,weather.precipitation,weather.snowfall,0,0,18,{weatherCode:weather.thunder?95:weather.fog?45:null})}<span class="day-weather"><span>${labels.temperature}</span><br><span>${labels.precipitation}</span></span></span>`;
     }).join('')}</span></button>`).join('');
   $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{STATE.day=+b.dataset.d;renderPts()});
   $('pts').innerHTML=pts.map(P=>`<div class="pt" style="--c:${P.color}"><b><a href="${esc(P.meteoUrl)}" title="MeteoSwiss local forecast for ${esc(P.name)}" target="_blank" rel="noopener noreferrer">${esc(P.name)}</a> ${P.elev}m${observedStationSuffix(P,day)}</b>
